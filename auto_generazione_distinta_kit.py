@@ -23,23 +23,17 @@ def auto_generazione_distinta_kit():
     name_commessa = excel_structure_commessa[0][5]
     data_creazione = excel_structure_commessa[1][5]
 
-    kits_column = []
-    kits = []
-    kits_diff = []
-
-    kits_column = [row[15] for row in excel_structure_commessa]
-    for x in kits_column:
-        if x != '':
-            if (x != 'Kit'):
-                kits.append(x)
-
-    kits_diff = list(dict.fromkeys(kits))
+    rows_by_kit = {}
+    for row in excel_structure_commessa:
+        kit = row[15]
+        if kit not in ("", "Kit"):
+            rows_by_kit.setdefault(kit, []).append(row)
 
     with open(json_tipi_path) as f:
         json_data = json.load(f)
 
     # creo cartelle per ogni kit presente
-    for k in kits_diff:
+    for k in rows_by_kit:
         if not (os.path.exists(""+k)):
             os.mkdir(""+k)
             os.mkdir(k+"\\COMPOSIZIONE_DISTINTE")
@@ -47,7 +41,7 @@ def auto_generazione_distinta_kit():
             os.mkdir(k+"\\STORICO_DISTINTE")
 
 
-    for kit in kits_diff:
+    for kit, kit_rows in rows_by_kit.items():
         print("")
         print("Analisi kit: " + kit)
         #creo una copia della distinta filtrata per kit in ogni folder COMPOSIZIONE_DISTINTA di ogni kit
@@ -60,28 +54,11 @@ def auto_generazione_distinta_kit():
         wsc = wbc.active
         wsc.cell(row=1, column=6).value = kit
         wsc.cell(row=2, column=6).value = data_creazione
-        write_row_copy_file= RIGA_INIZIALE_COPY
-        for row_index, row in enumerate(excel_structure_commessa, start=1):
+        for row_index, row in enumerate(kit_rows, start=1):
             if row_index == 1 or row_index % 1000 == 0:
-                print(f"  Copia kit {kit}: righe {row_index}/{len(excel_structure_commessa)}", flush=True)
-            if row[15] == kit:
-                wsc.cell(row=write_row_copy_file, column=1).value = row[0]
-                wsc.cell(row=write_row_copy_file, column=2).value = row[1]
-                wsc.cell(row=write_row_copy_file, column=3).value = row[2]
-                wsc.cell(row=write_row_copy_file, column=4).value = row[3]
-                wsc.cell(row=write_row_copy_file, column=5).value = row[4]
-                wsc.cell(row=write_row_copy_file, column=6).value = row[5]
-                wsc.cell(row=write_row_copy_file, column=7).value = row[6]
-                wsc.cell(row=write_row_copy_file, column=8).value = row[7]
-                wsc.cell(row=write_row_copy_file, column=9).value = row[8]
-                wsc.cell(row=write_row_copy_file, column=10).value = row[9]
-                wsc.cell(row=write_row_copy_file, column=11).value = row[10]
-                wsc.cell(row=write_row_copy_file, column=12).value = row[11]
-                wsc.cell(row=write_row_copy_file, column=13).value = row[12]
-                wsc.cell(row=write_row_copy_file, column=14).value = row[13]
-                wsc.cell(row=write_row_copy_file, column=15).value = row[14]
-                wsc.cell(row=write_row_copy_file, column=16).value = row[15]
-                write_row_copy_file = write_row_copy_file + 1
+                print(f"  Copia kit {kit}: righe {row_index}/{len(kit_rows)}", flush=True)
+            for column, value in enumerate(row, start=1):
+                wsc.cell(row=RIGA_INIZIALE_COPY + row_index - 1, column=column, value=value)
         save_workbook_atomic(wbc, copy_name_file)
 
         #creo una copia della distinta KIT in COMPOSIZIONE DISTINTE
@@ -130,16 +107,16 @@ def auto_generazione_distinta_kit():
                 writer = csv.writer(file, delimiter=";")
                 writer.writerow(["Pag", "Codice Articolo", "", "", "Descrizione", "Um", "Qtà", "", "N Ordine"])
 
-                for row_index, row in enumerate(excel_structure_commessa, start=1):
+                for row_index, row in enumerate(kit_rows, start=1):
                     if row_index == 1 or row_index % 1000 == 0:
-                        print(f"  Kit {kit}, {element}: righe {row_index}/{len(excel_structure_commessa)}", flush=True)
+                        print(f"  Kit {kit}, {element}: righe {row_index}/{len(kit_rows)}", flush=True)
                     if luogo[0] == "M29":
                         if (row[3] == luogo[0]) and (row[4] != '') and (row[5] != '') and (row[2] != '') and not (
                                 ' ' in row[0]) and not (' ' in row[2]) and not (' ' in row[3]) \
                                 and not (' ' in row[9]) and not (' ' in row[10]) and (
                                 (row[2] == "PLC") or (re.sub("[^0-9]", "", row[0]) in row[1])) and (
                                 is_valid_article_number(row[0])) \
-                                and (is_valid_quantity(row[9])) and (row[15] == kit):
+                                and (is_valid_quantity(row[9])):
                             # and ((row[2] == "PLC") or (row[0] in row[1]))
 
                             ws.cell(row=write_row_pulpito, column=1).value = row[0]
@@ -177,7 +154,7 @@ def auto_generazione_distinta_kit():
                                 and not (' ' in row[9]) and not (' ' in row[10]) and (
                                 (row[2] == "PLC") or (re.sub("[^0-9]", "", row[0]) in row[1])) and (
                                 is_valid_article_number(row[0])) \
-                                and (is_valid_quantity(row[9])) and (row[15] == kit):
+                                and (is_valid_quantity(row[9])):
                             # and ((row[2] == "PLC") or (row[0] in row[1]))
 
                             ws.cell(row=write_row_quadro, column=1).value = row[0]
@@ -216,7 +193,7 @@ def auto_generazione_distinta_kit():
                                 and not (' ' in row[9]) and not (' ' in row[10]) and (
                                 (row[2] == "PLC") or (re.sub("[^0-9]", "", row[0]) in row[1])) and (
                                 is_valid_article_number(row[0])) \
-                                and (is_valid_quantity(row[9])) and (row[15] == kit):
+                                and (is_valid_quantity(row[9])):
                             # and ((row[2] == "PLC") or (row[0] in row[1]))
 
                             ws.cell(row=write_row_elettromeccanica, column=1).value = row[0]
@@ -255,7 +232,7 @@ def auto_generazione_distinta_kit():
                                 and not (' ' in row[9]) and not (' ' in row[10]) and (
                                 (row[2] == "PLC") or (re.sub("[^0-9]", "", row[0]) in row[1])) and (
                                 is_valid_article_number(row[0])) \
-                                and (is_valid_quantity(row[9])) and (row[15] == kit):
+                                and (is_valid_quantity(row[9])):
                             # and ((row[2] == "PLC") or (row[0] in row[1]))
 
                             ws.cell(row=write_row_repitching, column=1).value = row[0]
@@ -297,7 +274,7 @@ def auto_generazione_distinta_kit():
                                 ' ' in row[9]) and not (' ' in row[10]) and (
                                 (row[2] == "PLC") or (re.sub("[^0-9]", "", row[0]) in row[1])) and (
                                 is_valid_article_number(row[0])) \
-                                and (is_valid_quantity(row[9])) and (row[15] == kit):
+                                and (is_valid_quantity(row[9])):
                             # and ((row[2] == "PLC") or (row[0] in row[1]))
 
                             ws.cell(row=write_row_bordo_moduli, column=1).value = row[0]
@@ -347,28 +324,10 @@ def auto_generazione_distinta_kit():
                                 or (not is_valid_article_number(row[0])) \
                                 or (not is_valid_quantity(row[9])) \
                                 or (row[14] == "X"):
-                                    if ((row[15] != '') and (row[15] == kit)):
-                                        # or not((row[2] == "PLC") or (row[0] in row[1]))\
-                                        if row[4] != "Nome progetto" and row[4] != "Data odierna" and row[4] != "Cod. articolo":
-                                            ws.cell(row=write_row_error, column=1).value = row[0]
-                                            ws.cell(row=write_row_error, column=1).value = row[0]
-                                            ws.cell(row=write_row_error, column=2).value = row[1]
-                                            ws.cell(row=write_row_error, column=3).value = row[2]
-                                            ws.cell(row=write_row_error, column=4).value = row[3]
-                                            ws.cell(row=write_row_error, column=5).value = row[4]
-                                            ws.cell(row=write_row_error, column=6).value = row[5]
-                                            ws.cell(row=write_row_error, column=7).value = row[6]
-                                            ws.cell(row=write_row_error, column=8).value = row[7]
-                                            ws.cell(row=write_row_error, column=9).value = row[8]
-                                            ws.cell(row=write_row_error, column=10).value = row[9]
-                                            ws.cell(row=write_row_error, column=11).value = row[10]
-                                            ws.cell(row=write_row_error, column=12).value = row[11]
-                                            ws.cell(row=write_row_error, column=13).value = row[12]
-                                            ws.cell(row=write_row_error, column=14).value = row[13]
-                                            ws.cell(row=write_row_error, column=15).value = row[14]
-                                            ws.cell(row=write_row_error, column=16).value = row[15]
-
-                                            write_row_error = write_row_error + 1
+                                if row[4] not in ("Nome progetto", "Data odierna", "Cod. articolo"):
+                                    for column, value in enumerate(row, start=1):
+                                        ws.cell(row=write_row_error, column=column, value=value)
+                                    write_row_error += 1
 
                 save_workbook_atomic(wb, output_name_file)
                 wb.close()

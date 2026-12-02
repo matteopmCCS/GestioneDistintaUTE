@@ -8,7 +8,6 @@ L'avvio apre un'interfaccia grafica con la cartella di lavoro, sette fasi, avanz
 
 - Windows con Microsoft Excel installato: `main.py` usa Excel via COM per aggiornare i valori calcolati nel workbook.
 - Accesso alla condivisione `\\ccesrv00\Progettazione Elettrica\Commesse\Z_TEMPLATE_AUTOGENERAZIONE_DISTINTA`.
-- La mappatura dei luoghi rimane quella esistente in `luoghi.json` sulla condivisione aziendale. Non è stata modificata né sostituita.
 
 ## Avvio
 
@@ -21,7 +20,7 @@ python main.py
 
 Eseguire da questa cartella con una copia di lavoro della distinta. Il processo produce file e cartelle accanto al workbook.
 
-Per ricreare l'eseguibile grafico, installare `requirements-build.txt` e lanciare `pyinstaller --noconfirm main.spec`. Lasciare il workbook accanto a `GeneratoreDistinta.exe`; la mappatura e i modelli restano sulla condivisione aziendale.
+Per ricreare l'eseguibile grafico, installare `requirements-build.txt` e lanciare `pyinstaller --noconfirm main.spec`. Lasciare il workbook accanto a `GeneratoreDistinta.exe`; i modelli restano sulla condivisione aziendale.
 
 ## Modifiche applicate
 
@@ -37,4 +36,10 @@ Per ricreare l'eseguibile grafico, installare `requirements-build.txt` e lanciar
 - riuso del workbook generato in memoria per il controllo di righe vuote;
 - utility duplicate raccolte in `utility.py`; `utility2.py` resta come shim per compatibilità.
 
-Le regole di classificazione e i nomi dei luoghi nei generatori sono rimasti invariati.
+## Suddivisione per luogo
+
+Le distinte standard e kit ricavano il luogo dalla colonna D. Un codice composto come `M03.E` o `M03.E.1` confluisce nella distinta `M03`. La colonna D dei file esportati mantiene il valore completo. La stessa regola si applica ai codici già presenti nelle vecchie distinte, come `BM` e `C2.I`.
+
+Lo XLSX e il PDF usano il suffisso del luogo (ad esempio `_M03.xlsx` e `_M03.pdf`). Il CSV per Navision si chiama `<commessa o kit>_<luogo>.csv`. Il foglio degli errori continua a essere esportato in un XLSX dedicato.
+
+A fine generazione, le esportazioni della stessa commessa o dello stesso kit che non sono più prodotte vengono spostate nelle rispettive sottocartelle `OLD`.

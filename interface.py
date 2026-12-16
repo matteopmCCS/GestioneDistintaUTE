@@ -98,10 +98,16 @@ def launch(run_pipeline):
     log.pack(side="left", fill="both", expand=True)
     scrollbar.pack(side="right", fill="y")
 
+    def clear_log():
+        log.configure(state="normal")
+        log.delete("1.0", "end")
+        log.configure(state="disabled")
+
     button_row = ttk.Frame(container)
     button_row.pack(side="bottom", fill="x", pady=(12, 0))
     start_button = ttk.Button(button_row, text="Avvia elaborazione", state="disabled")
     start_button.pack(side="left")
+    ttk.Button(button_row, text="Clear", command=clear_log).pack(side="left", padx=(8, 0))
     close_button = ttk.Button(button_row, text="Chiudi", command=root.destroy)
     close_button.pack(side="right")
     log_frame.pack(fill="both", expand=True)

@@ -1,11 +1,11 @@
 from pathlib import Path
 
 from controllo_colori import highlight_workbook
-from utility import get_structure_from_xlsx
+from utility import read_rows
 
 
 def controllo_colori_kit():
-    rows = get_structure_from_xlsx("CCS_Distinta articoli Posizioni.xlsx")
+    rows = read_rows("CCS_Distinta articoli Posizioni.xlsx")
     kits = dict.fromkeys(row[15] for row in rows if row[15] not in ("", "Kit"))
 
     print("")

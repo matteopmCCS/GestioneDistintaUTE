@@ -2,12 +2,8 @@ import os
 import shutil
 from pathlib import Path
 
-import openpyxl
-
 from utility import *
-import json
-from shutil import copyfile
-from openpyxl import load_workbook
+from template_paths import load_templates
 import csv
 import re
 import create_pdf as pdf
@@ -36,8 +32,8 @@ def preview():
             finally:
                 pythoncom.CoUninitialize()
 
-
-def auto_generazione_distinta():
+def auto_generazione_distinta(templates=None):
+    templates = templates or load_templates()
     print("Generazione distinta in corso...")
 
     RIGA_INIZIALE = 4
@@ -46,16 +42,14 @@ def auto_generazione_distinta():
 
     fname = 'CCS_Distinta articoli Posizioni.xlsx'
     fname2 = 'CCS_Distinta articoli Posizioni2.xlsx'
-    json_tipi_path = '\\\\ccesrv00\\Progettazione Elettrica\\Commesse\\Z_TEMPLATE_AUTOGENERAZIONE_DISTINTA\\luoghi.json'
 
-    excel_structure_commessa = get_structure_from_xlsx(fname)
+    excel_structure_commessa = read_rows(fname)
 
     name_commessa_entire = excel_structure_commessa[0][5]
     name_commessa = name_commessa_entire.split("_")[0]
     data_creazione = excel_structure_commessa[1][5]
 
-    with open(json_tipi_path) as f:
-        json_data = json.load(f)
+    json_data = templates.locations
 
     move = False
     dir = []
@@ -65,16 +59,16 @@ def auto_generazione_distinta():
         dir = os.listdir("COMPOSIZIONE_DISTINTE")
         if len(dir) != 0:
             for d in dir:
-                p = os.path.join("COMPOSIZIONE_DISTINTE\\", d)
+                p = os.path.join("COMPOSIZIONE_DISTINTE/", d)
                 if name_commessa not in d and os.path.isfile(p):
                     move = True
     if move == True:
-        if not (os.path.exists("COMPOSIZIONE_DISTINTE\\OLD")):
-            os.mkdir("COMPOSIZIONE_DISTINTE\\OLD")
+        if not (os.path.exists("COMPOSIZIONE_DISTINTE/OLD")):
+            os.mkdir("COMPOSIZIONE_DISTINTE/OLD")
         source = "COMPOSIZIONE_DISTINTE"
-        dest = "COMPOSIZIONE_DISTINTE\\OLD"
+        dest = "COMPOSIZIONE_DISTINTE/OLD"
         for d in dir:
-            p = os.path.join("COMPOSIZIONE_DISTINTE\\", d)
+            p = os.path.join("COMPOSIZIONE_DISTINTE/", d)
             if name_commessa not in d and os.path.isfile(p):
                 src_path = os.path.join(source, d)
                 dst_path = os.path.join(dest, d)
@@ -86,16 +80,16 @@ def auto_generazione_distinta():
         dir = os.listdir("NAVISION")
         if len(dir) != 0:
             for d in dir:
-                p = os.path.join("NAVISION\\", d)
+                p = os.path.join("NAVISION/", d)
                 if name_commessa not in d and os.path.isfile(p):
                     move = True
     if move == True:
-        if not (os.path.exists("NAVISION\\OLD")):
-            os.mkdir("NAVISION\\OLD")
+        if not (os.path.exists("NAVISION/OLD")):
+            os.mkdir("NAVISION/OLD")
         source = "NAVISION"
-        dest = "NAVISION\\OLD"
+        dest = "NAVISION/OLD"
         for d in dir:
-            p = os.path.join("NAVISION\\", d)
+            p = os.path.join("NAVISION/", d)
             if name_commessa not in d and os.path.isfile(p):
                 src_path = os.path.join(source, d)
                 dst_path = os.path.join(dest, d)
@@ -104,7 +98,7 @@ def auto_generazione_distinta():
     if not (os.path.exists("STORICO_DISTINTE")):
         os.mkdir("STORICO_DISTINTE")
 
-    removeKit(fname)
+    standard_rows = removeKit(fname, templates)
 
     for element in json_data:
         # Contatori riga iniziale
@@ -115,30 +109,15 @@ def auto_generazione_distinta():
         write_row_bordo_moduli = RIGA_INIZIALE
         write_row_error = RIGA_INIZIALE
         flag_elmininazione = 0
-        flag_elmininazione_csv = 0
         print("")
         print("Analisi " + element)
 
         # Creazione xlsx
-        output_name_file = 'COMPOSIZIONE_DISTINTE\\' + name_commessa + '_Distinta_Articoli_Posizioni_' + str(element) + '.xlsx'
-
-
-        #output_name_file_pdf = name_commessa + '_Distinta_Articoli_Posizioni_' + element + '.xlsx'
-        # copyfile('\\\\ccesrv00\\Progettazione Elettrica\\Commesse\\Z_TEMPLATE_AUTOGENERAZIONE_DISTINTA\\Commessa_Distinta_Articoli_Posizioni_Template.xlsx', output_name_file)
-        copyfile(
-            '\\\\ccesrv00\\Progettazione Elettrica\\Commesse\\Z_TEMPLATE_AUTOGENERAZIONE_DISTINTA\\Modello_Distinta_Posizioni.xlsx',
-            str(output_name_file))
-
-        #NEW: con il comando removeKit creo una copia in COMPOSIZIONE DISTINTE della distinta senza kit
-
-        #creo una copia del file distinta in COMPOSIZIONE_DISTINTE
-        # copyfile('CCS_Distinta articoli Posizioni.xlsx',
-        #          'COMPOSIZIONE_DISTINTE\\' + name_commessa + '_Distinta_Articoli_Posizioni.xlsx')
-
+        output_name_file = 'COMPOSIZIONE_DISTINTE/' + name_commessa + '_Distinta_Articoli_Posizioni_' + str(element) + '.xlsx'
 
         luogo = json_data[element]
 
-        wb = load_workbook(filename=output_name_file)
+        wb = templates.new_model()
         # Get the current Active Sheet
         ws = wb.active
 
@@ -146,12 +125,13 @@ def auto_generazione_distinta():
         ws.cell(row=2, column=6).value = data_creazione
 
         # Creazione csv
-        output_name_file_csv_nav = 'NAVISION\\' + name_commessa + '_' + luogo[2] + '_' + element + '.csv'
+        output_name_file_csv_nav = 'NAVISION/' + name_commessa + '_' + luogo[2] + '_' + element + '.csv'
         # print(output_name_file_csv_nav)
         csv_temporary = output_name_file_csv_nav + '.tmp'
         with open(csv_temporary, 'w', newline='') as file:
             writer = csv.writer(file, delimiter=";")
             writer.writerow(["Pag", "Codice Articolo", "", "", "Descrizione", "um", "qtà", "", "N Ordine"])
+            header_size = file.tell()
 
             for row_index, row in enumerate(excel_structure_commessa, start=1):
                 if row_index == 1 or row_index % 1000 == 0:
@@ -407,9 +387,6 @@ def auto_generazione_distinta():
 
                                             write_row_error = write_row_error + 1
 
-            save_workbook_atomic(wb, output_name_file)
-            wb.close()
-
             # Eliminazione dei file xslx se sono stati generati vuoti
 
             if (ws.cell(row=RIGA_INIZIALE_XLSX, column=1).value == None) and \
@@ -431,57 +408,27 @@ def auto_generazione_distinta():
                 flag_elmininazione = 1
 
             if flag_elmininazione:
-                os.remove(output_name_file)
+                wb.close()
+                Path(output_name_file).unlink(missing_ok=True)
                 print("File .xlsx non generato per assenza di componenti")
             else:
+                save_workbook_atomic(wb, output_name_file)
                 if element != "errori":
-                    pdf.create_pdf(output_name_file)
+                    pdf.create_pdf(output_name_file, wb.worksheets[0])
                     print("Creazione del file .pdf completata")
+                wb.close()
                 print("Creazione del file .xlsx completata")
 
+            has_data = file.tell() > header_size
         os.replace(csv_temporary, output_name_file_csv_nav)
-
-        with open(output_name_file_csv_nav, 'r') as file:
-            data = csv.reader(file)
-
-            row_count = sum(1 for row in data)
-
-            if row_count > 1:
-                flag_elmininazione_csv = 1
-
-        if not flag_elmininazione_csv:
+        if not has_data:
             os.remove(output_name_file_csv_nav)
             print("File .csv non generato per assenza di componenti")
         else:
             print("Creazione del file .csv completata")
 
-
     print("\nGenerazione distinta completata!")
 
-
-    if os.path.isfile('NAVISION\\' + name_commessa + '__errori.csv'):
-        os.remove('NAVISION\\' + name_commessa + '__errori.csv')
-
-    # os.remove('NAVISION\\' + name_commessa + '__errori.csv')
-
-    # per ogni file creato controlla se i file generati hanno un valore sulle rispettive celle:
-    # - controlla se i file xlsx hanno un valore sulla cella A4
-    # - controlla se i file csv hanno un valore sulla cella A2
-    # se la cella contiene un valore vuoto cancella il file
-
-    # composizione_distinte = os.listdir("COMPOSIZIONE_DISTINTE")
-    #
-    # for composizione in composizione_distinte:
-    #
-    #     wb = load_workbook(filename="COMPOSIZIONE_DISTINTE\\" + composizione)
-    #     # Get the current Active Sheet
-    #     ws = wb.active
-    #
-    #     if (ws.cell(row=RIGA_INIZIALE_XLSX, column=1).value == ""):
-    #
-    #
-    #             ws.cell(row=2, column=6).value = data_creazione
-
-
-
-
+    if os.path.isfile('NAVISION/' + name_commessa + '__errori.csv'):
+        os.remove('NAVISION/' + name_commessa + '__errori.csv')
+    return standard_rows

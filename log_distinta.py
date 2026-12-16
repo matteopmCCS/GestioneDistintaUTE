@@ -1,0 +1,36 @@
+"""Registri cumulativi nella cartella della distinta di ingresso."""
+
+from contextlib import contextmanager
+from datetime import datetime
+
+
+def processing_log_path(directory):
+    log = directory / "LogElaborazione.log"
+    previous = directory / "Elaborazione_distinta.log"
+    if previous.is_file() and not log.exists():
+        previous.rename(log)
+    return log
+
+
+def _timestamp():
+    return datetime.now().astimezone().isoformat(sep=" ", timespec="seconds")
+
+
+def log_history_message(workbook_path, message):
+    log_path = workbook_path.parent / "LogModifiche.log"
+    with log_path.open("a", encoding="utf-8") as log:
+        log.write(f"\n--- {_timestamp()} ---\n{message}\n")
+
+
+@contextmanager
+def history_log(workbook_path, previous_version, version, details):
+    log_path = workbook_path.parent / "LogModifiche.log"
+    with log_path.open("a", encoding="utf-8") as log:
+        yield
+        if details:
+            log.write(f"\n--- {_timestamp()} | Versioni _{previous_version} → _{version} ---\n")
+            for line in details:
+                log.write(line + "\n")
+        else:
+            message = "Prima esecuzione: creazione cartelle" if version == 0 else "Nessuna modifica rilevata"
+            log.write(f"\n--- {_timestamp()} ---\n{message}\n")

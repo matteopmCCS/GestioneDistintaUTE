@@ -2,16 +2,14 @@ from utility import *
 from fpdf import *
 
 
-def create_pdf(fname):
-
-    #fname = 'COMPOSIZIONE_DISTINTE\\N153_Distinta_Articoli_Posizioni_elettrom.xlsx'
-
-    excel_structure_commessa = get_structure_from_xlsx(fname)
-    table = excel_structure_commessa
+def create_pdf(fname, sheet=None):
+    excel_structure_commessa = text_rows(sheet)
+    if excel_structure_commessa is None:
+        excel_structure_commessa = read_rows(fname)
     #header = ['Pag.','Nome (SEF)','Funzione','Luogo','Cod. Articolo','Descrizione','Tipo','N° ordine','Marca',
     #          'Q.tà','Lung.','Motore','Type','Q.tà eff','Obsoleto','Kit']
 
-    header = excel_structure_commessa[:][2]
+    header = excel_structure_commessa[2]
     pdf = FPDF(orientation='L', format='A3', unit='mm')
 
     pdf.add_page() #primo foglio

@@ -1,40 +1,47 @@
-# GeneratoreDistinta — copia ottimizzata
+# Generatore distinta UTE
 
-Questa cartella è una copia modificata del progetto originale. Il file Excel di ingresso è incluso; l'originale e lo ZIP non sono stati modificati.
-
-L'avvio apre un'interfaccia grafica con la cartella di lavoro, sette fasi, avanzamento, messaggi dettagliati e gli eventuali errori.
-
-## Requisiti aziendali
-
-- Windows con Microsoft Excel installato: `main.py` usa Excel via COM per aggiornare i valori calcolati nel workbook.
-- Accesso alla condivisione `\\ccesrv00\Progettazione Elettrica\Commesse\Z_TEMPLATE_AUTOGENERAZIONE_DISTINTA`.
-- La mappatura dei luoghi rimane quella esistente in `luoghi.json` sulla condivisione aziendale. Non è stata modificata né sostituita.
+Il programma richiede Windows e Microsoft Excel installato per il ricalcolo via COM. La distinta di lavoro deve chiamarsi `CCS_Distinta articoli Posizioni.xlsx`.
 
 ## Avvio
 
+Da PowerShell nella cartella del progetto, con Python 3.11 o 3.12:
+
 ```powershell
 py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python main.py
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe main.py
 ```
 
-Eseguire da questa cartella con una copia di lavoro della distinta. Il processo produce file e cartelle accanto al workbook.
+Con **Sfoglia…** scegliere il file oppure inserire la cartella nel campo del percorso. Il programma controlla la presenza della distinta ogni due secondi e abilita **Avvia elaborazione** se la trova. Durante l'elaborazione mostra fase, tempo e messaggi. Salva i risultati accanto alla distinta. Usare una copia di lavoro perché Excel aggiorna e salva il file.
 
-Per ricreare l'eseguibile grafico, installare `requirements-build.txt` e lanciare `pyinstaller --noconfirm main.spec`. Lasciare il workbook accanto a `GeneratoreDistinta.exe`; la mappatura e i modelli restano sulla condivisione aziendale.
+Con **Cambia cartella…** scegliere una cartella contenente entrambi i modelli UTE.
 
-## Modifiche applicate
+- `Modello_Distinta_Posizioni.xlsx` per macchina e kit
+- `Commessa_Distinta_Articoli_Posizioni_Template.xlsx` per i report delle modifiche
 
-- lettura Excel in streaming e chiusura esplicita del workbook;
-- ricerca dello storico limitata a file `.xlsx` versionati e selezione della versione numerica maggiore;
-- validazione sicura di codici e quantità non numerici;
-- salvataggio XLSX tramite file temporaneo e sostituzione a completamento;
-- CSV scritto prima in un file temporaneo e rimosso quando non contiene righe dati;
-- avvio sotto `main()` e chiusura garantita dell'istanza Excel;
-- automazione Excel tramite COM diretto, limitata all'apertura/salvataggio necessario e senza caricare l'intero livello XLWings;
-- cache della distinta sorgente, invalidata automaticamente quando il workbook cambia;
-- indici per i confronti con lo storico, mantenendo ordine e gestione delle righe duplicate;
-- riuso del workbook generato in memoria per il controllo di righe vuote;
-- utility duplicate raccolte in `utility.py`; `utility2.py` resta come shim per compatibilità.
+La cartella predefinita è `\\ccesrv00\Progettazione Elettrica\Commesse\Z_TEMPLATE_AUTOGENERAZIONE_DISTINTA`. La mappatura `luoghi.json` viene letta dalla cartella selezionata, se presente, altrimenti da quella aziendale. Il controllo dei modelli e della mappatura precede l'apertura di Excel. Le preferenze si trovano in `%LOCALAPPDATA%\GeneratoreDistinta_UTE\percorsi.json`.
 
-Le regole di classificazione e i nomi dei luoghi nei generatori sono rimasti invariati.
+Da console, `python main.py --console` usa la cartella corrente e i modelli aziendali. È possibile aggiungere il percorso del file o della cartella come argomento.
+
+## Risultati e registri
+
+Le sette fasi UTE restano nello stesso ordine. Dopo il ricalcolo Excel vengono generati i file XLSX, PDF e CSV, confrontati gli storici e controllati i colori prima per la macchina e poi per i kit. Restano le cartelle `COMPOSIZIONE_DISTINTE`, `NAVISION`, `STORICO_DISTINTE` e quelle dei kit.
+
+L'ottava fase archivia la distinta completa in `STORICO` a partire dalla versione `_0`. I due registri UTF-8 vengono aggiornati in coda accanto alla distinta.
+
+- `LogElaborazione.log` riporta avvio, percorsi, fasi, messaggi, esito, eventuali errori e durata. Se presente, il vecchio `Elaborazione_distinta.log` viene rinominato al primo utilizzo.
+- `LogModifiche.log` riporta data e ora, prima esecuzione, assenza di modifiche o versioni confrontate. Per le variazioni riporta macchina o kit, SEF o articolo, riga Excel, colonna e valori prima e dopo. Riconosce gli spostamenti univoci anche con cambio pagina del SEF e indica le righe aggiunte o rimosse.
+
+Come in UTM il confronto considera le intestazioni alla riga 3 e i dati dalla riga 4, ignorando righe vuote e metadati iniziali. A parità di contenuto e ordine non viene duplicata la versione. Un semplice riordino crea una versione con la dicitura `Nessuna modifica rilevata`.
+
+## Test ed eseguibile Windows
+
+I test generano file temporanei e simulano il ricalcolo COM. Con l'ambiente virtuale attivo:
+
+```powershell
+python -m unittest -v
+python -m pip install -r requirements-build.txt
+python -m PyInstaller --noconfirm main.spec
+```
+
+Usare il nuovo `dist\GeneratoreDistinta.exe`. Il file EXE nella cartella principale è la versione precedente.

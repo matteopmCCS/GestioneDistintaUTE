@@ -1,15 +1,16 @@
 from utility import *
+from template_paths import load_templates
 from shutil import copyfile
 import openpyxl as opxl
 from openpyxl.styles import Font, PatternFill
 import os
-import update_history_kit as uhk
 
 
-def controllo_commessa_kit():
+def controllo_commessa_kit(templates=None):
+    templates = templates or load_templates()
 
     origin_file = 'CCS_Distinta articoli Posizioni.xlsx'
-    struct_commessa = get_structure_from_xlsx(origin_file)
+    struct_commessa = read_rows(origin_file)
     kits = []
     kits_column = [row[15] for row in struct_commessa]
     for x in kits_column:
@@ -22,26 +23,24 @@ def controllo_commessa_kit():
     for kit in kits_diff:
 
         print("Controllo modifiche kit " + kit+" in corso...",end="")
-        fname = get_last_file_version(kit + "\\STORICO_DISTINTE")
+        fname = get_last_file_version(kit + "/STORICO_DISTINTE")
 
         # salvo il numero dell'ultima versione
         lastchar = fname.rfind('_')
         substring = fname[lastchar+1:]
-        #fname_sub = fname.replace(str(''+kit+'\\CCS_Distinta articoli Posizioni_'+kit+"_"), '')
+        #fname_sub = fname.replace(str(''+kit+'/CCS_Distinta articoli Posizioni_'+kit+"_"), '')
         num_version_storico = substring.replace('.xlsx', '')
         flag_eliminazione = 0
         RIGA_INIZIALE = 4
         if fname != "vuoto":
 
-            fname_1 = kit + '\\CCS_Distinta articoli Posizioni_' + kit + '.xlsx'
+            fname_1 = kit + '/CCS_Distinta articoli Posizioni_' + kit + '.xlsx'
 
-            fname_2 = kit + '\\STORICO_DISTINTE\\' + str(fname)
-            fname_3 = kit + '\\MODIFICHE_DISTINTA_' + kit + '.xlsx'
-            template_con_prima_sheet = '\\\\ccesrv00\\Progettazione Elettrica\\Commesse\\Z_TEMPLATE_AUTOGENERAZIONE_DISTINTA\\Commessa_Distinta_Articoli_Posizioni_Template.xlsx'
-            json_tipi_path = '\\\\ccesrv00\\Progettazione Elettrica\\Commesse\\Z_TEMPLATE_AUTOGENERAZIONE_DISTINTA\\luoghi.json'
+            fname_2 = kit + '/STORICO_DISTINTE/' + str(fname)
+            fname_3 = kit + '/MODIFICHE_DISTINTA_' + kit + '.xlsx'
 
-            nuova_commessa = get_structure_from_xlsx(fname_1)
-            vecchia_commessa = get_structure_from_xlsx(fname_2)
+            nuova_commessa = read_rows(fname_1)
+            vecchia_commessa = read_rows(fname_2)
             nome_commessa = nuova_commessa[0][5]
             data_modifica = nuova_commessa[1][5]
 
@@ -62,7 +61,7 @@ def controllo_commessa_kit():
                 last_sheet_name = last_sheet[0]
 
                 first_sheet = sheet_list[0]
-                first_sheet_name = first_sheet[0]
+                first_sheet_name = first_sheet
 
                 target = wb[last_sheet_name]
                 target2 = wb[first_sheet_name]
@@ -80,14 +79,6 @@ def controllo_commessa_kit():
                     name_to_save = str(int(last_sheet_name) + 1)
 
                 ss_sheet.title = name_to_save
-                save_workbook_atomic(wb, fname_3)
-
-                # ss_sheet = wb[last_sheet_name_2]
-                # name_to_save = str(int(last_sheet_name) + 1)
-                # ss_sheet.title = num_version_storico
-                # wb.save(fname_3)
-
-                wb = opxl.load_workbook(fname_3)
 
                 # prendi l'ultima sheet wb_sheet
                 sheet_list = wb.sheetnames
@@ -101,12 +92,10 @@ def controllo_commessa_kit():
             else:
                 # riprendi il file di modifiche, aggiungi una sheet e aggiungi le righe modificate
                 # print("Test 2")
-                copyfile(
-                    '\\\\ccesrv00\\Progettazione Elettrica\\Commesse\\Z_TEMPLATE_AUTOGENERAZIONE_DISTINTA\\Commessa_Distinta_Articoli_Posizioni_Template.xlsx',
-                    fname_3)
+
 
                 # fai i controlli e scrivi le modifiche sulla sheet attiva
-                wb = opxl.load_workbook(filename=fname_3)
+                wb = templates.new_report()
                 # Get the current Active Sheet
                 wb_sheet = wb.active
                 sheet_list = wb.sheetnames
@@ -121,7 +110,7 @@ def controllo_commessa_kit():
                 wb_sheet.cell(row=1, column=6).value = nome_commessa
                 wb_sheet.cell(row=2, column=6).value = data_modifica
 
-            if (any(c.isalpha() for c in last_sheet_name)):
+            if last_sheet_name in wb.sheetnames and any(c.isalpha() for c in last_sheet_name):
                 wb.remove(wb[last_sheet_name])
                 save_workbook_atomic(wb, fname_3)
 
@@ -419,15 +408,15 @@ def controllo_commessa_kit():
             if flag_eliminazione == 0:
 
                 copyfile('CCS_Distinta articoli Posizioni.xlsx',
-                         kit+'\\STORICO_DISTINTE\\CCS_Distinta articoli Posizioni_' +kit+"_"+str(int(num_version_storico)+1) + '.xlsx')
+                         kit+'/STORICO_DISTINTE/CCS_Distinta articoli Posizioni_' +kit+"_"+str(int(num_version_storico)+1) + '.xlsx')
 
             print("completato!")
             # wb.create_sheet(str(int(last_sheet)+1))
             # wb.save(fname_3)
             # print(last_sheet)
         else:
-            copyfile(kit + '\\CCS_Distinta articoli Posizioni_' + kit + '.xlsx',
-                     kit + '\\STORICO_DISTINTE\\CCS_Distinta articoli Posizioni_' + kit + '_1.xlsx')
+            copyfile(kit + '/CCS_Distinta articoli Posizioni_' + kit + '.xlsx',
+                     kit + '/STORICO_DISTINTE/CCS_Distinta articoli Posizioni_' + kit + '_1.xlsx')
             print("Non sono presenti file nella cartella STORICO_DISTINTE")
 
 

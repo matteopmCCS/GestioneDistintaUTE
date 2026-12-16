@@ -2,21 +2,48 @@
 
 from pathlib import Path
 import re
-import shutil
 import os
 import tempfile
 from functools import lru_cache
 
 from openpyxl import load_workbook
 
+from template_paths import load_templates
+from workbook_name import WORKBOOK_NAME
+
 
 EXPECTED_COLUMNS = 16
 VERSIONED_XLSX = re.compile(r"^(?P<base>.+)_(?P<version>\d+)\.xlsx$", re.IGNORECASE)
 _DIGITS = re.compile(r"\D+")
-TEMPLATE_PATH = Path(
-    r"\\ccesrv00\Progettazione Elettrica\Commesse\Z_TEMPLATE_AUTOGENERAZIONE_DISTINTA"
-    r"\Modello_Distinta_Posizioni.xlsx"
-)
+
+
+def read_source_workbook(fname):
+    path = Path(fname).resolve()
+    stat = path.stat()
+    return _source_rows(str(path), stat.st_mtime_ns, stat.st_size)
+
+
+@lru_cache(maxsize=1)
+def _source_rows(path, modified_ns, file_size):
+    workbook = load_workbook(path, data_only=True, read_only=True)
+    try:
+        sheet = workbook.worksheets[0]
+        width = max(sheet.max_column or 0, EXPECTED_COLUMNS)
+        return tuple(sheet.iter_rows(max_col=width, values_only=True))
+    finally:
+        workbook.close()
+
+
+def clear_workbook_caches():
+    _source_rows.cache_clear()
+    _read_main_structure_cached.cache_clear()
+
+
+def _normalized_rows(values):
+    for row in values:
+        fields = tuple("" if value is None else str(value) for value in row[:EXPECTED_COLUMNS])
+        if any(fields):
+            yield fields
 
 
 def get_structure_from_xlsx(fname):
@@ -25,34 +52,49 @@ def get_structure_from_xlsx(fname):
     Mantiene il formato storico (lista di liste) usato dai moduli esistenti.
     Il workbook viene letto in modalità streaming e sempre chiuso.
     """
+    return [list(row) for row in read_rows(fname)]
+
+
+def read_rows(fname):
+    """Vista immutabile per evitare copie nelle fasi di sola lettura."""
     path = Path(fname).resolve()
     if not path.is_file():
         raise FileNotFoundError(f"File distinta non trovato: {path}")
 
     stat = path.stat()
-    if path.name.casefold() == "ccs_distinta articoli posizioni.xlsx":
-        cached_rows = _read_main_structure_cached(str(path), stat.st_mtime_ns, stat.st_size)
-        return [list(row) for row in cached_rows]
-    return [list(row) for row in _read_structure(str(path))]
+    if path.name.casefold() == WORKBOOK_NAME.casefold():
+        return _read_main_structure_cached(str(path), stat.st_mtime_ns, stat.st_size)
+    return _read_structure(str(path))
 
 
 @lru_cache(maxsize=1)
 def _read_main_structure_cached(path, modified_ns, file_size):
-    return _read_structure(path)
+    return tuple(_normalized_rows(_source_rows(path, modified_ns, file_size)))
 
 
 def _read_structure(path):
     workbook = load_workbook(filename=path, data_only=True, read_only=True)
     try:
         sheet = workbook.worksheets[0]
-        structure = []
-        for values in sheet.iter_rows(min_col=1, max_col=EXPECTED_COLUMNS, values_only=True):
-            row = ["" if value is None else str(value) for value in values]
-            if any(value != "" for value in row):
-                structure.append(tuple(row))
-        return tuple(structure)
+        return tuple(_normalized_rows(sheet.iter_rows(max_col=EXPECTED_COLUMNS, values_only=True)))
     finally:
         workbook.close()
+
+
+def text_rows(sheet):
+    # I valori testuali scritti dal generatore sono già disponibili in memoria.
+    # Per date, formule e numeri mantieni la lettura dei valori salvati da Excel.
+    if sheet is not None:
+        rows = []
+        for values in sheet.iter_rows(max_col=EXPECTED_COLUMNS, values_only=True):
+            if any(value is not None and (not isinstance(value, str) or value.startswith("="))
+                   for value in values):
+                break
+            if any(values):
+                rows.append(tuple(value or "" for value in values))
+        else:
+            return rows
+    return None
 
 
 def index_rows_by_identity(rows, include_kit=False):
@@ -108,7 +150,7 @@ def get_last_file_version_old(path):
     return [] if latest == "vuoto" else [latest]
 
 
-def get_last_file_version(path):
+def get_last_file_version(path, *, base=None):
     """Trova il file Excel con suffisso numerico di versione più alto.
 
     Considera solo file che terminano con ``_<numero>.xlsx``. Restituisce il
@@ -119,20 +161,20 @@ def get_last_file_version(path):
     if not folder.is_dir():
         return "vuoto"
 
-    candidates = []
+    latest = None
     for item in folder.iterdir():
-        if not item.is_file():
+        match = VERSIONED_XLSX.fullmatch(item.name)
+        if not match or (base is not None and match["base"].casefold() != base.casefold()):
             continue
-        match = VERSIONED_XLSX.match(item.name)
-        if match:
-            candidates.append((int(match.group("version")), item.name.casefold(), item.name))
+        candidate = (int(match["version"]), item.name.casefold(), item.name)
+        if (latest is None or candidate > latest) and item.is_file():
+            latest = candidate
+    return latest[2] if latest else "vuoto"
 
-    return max(candidates)[2] if candidates else "vuoto"
 
-
-def removeKit(filename):
+def removeKit(filename, templates=None):
     """Crea nella cartella di output la distinta contenente solo righe non kit."""
-    rows = get_structure_from_xlsx(filename)
+    rows = read_rows(filename)
     if len(rows) < 2:
         raise ValueError(f"La distinta {filename} non contiene intestazione e data attese")
 
@@ -141,11 +183,7 @@ def removeKit(filename):
     output_dir = Path("COMPOSIZIONE_DISTINTE")
     output_dir.mkdir(parents=True, exist_ok=True)
     output_path = output_dir / f"{name_commessa}_Distinta_Articoli_Posizioni.xlsx"
-    if not TEMPLATE_PATH.is_file():
-        raise FileNotFoundError(f"Modello Excel aziendale non raggiungibile: {TEMPLATE_PATH}")
-
-    shutil.copyfile(TEMPLATE_PATH, output_path)
-    workbook = load_workbook(filename=output_path)
+    workbook = (templates or load_templates()).new_model()
     try:
         sheet = workbook.active
         sheet.cell(row=1, column=6, value=name_commessa)
@@ -159,6 +197,7 @@ def removeKit(filename):
                 target_row += 1
 
         save_workbook_atomic(workbook, output_path)
+        return text_rows(workbook.worksheets[0])
     finally:
         workbook.close()
 

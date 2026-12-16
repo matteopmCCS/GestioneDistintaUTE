@@ -1,12 +1,13 @@
 from utility import *
+from template_paths import load_templates
 from shutil import copyfile
 import openpyxl as opxl
 from openpyxl.styles import Font, PatternFill
 import os
 import time
-import update_history as uh
 
-def controllo_commessa():
+def controllo_commessa(templates=None, standard_rows=None):
+    templates = templates or load_templates()
     print("\nControllo modifiche distinta in corso...", end="")
     fname = get_last_file_version("STORICO_DISTINTE")
 
@@ -17,23 +18,21 @@ def controllo_commessa():
     flag_eliminazione = 0
     fname_0 = 'CCS_Distinta articoli Posizioni.xlsx'
 
-    commessa = get_structure_from_xlsx(fname_0)
+    commessa = read_rows(fname_0)
 
     name_commessa_entire = commessa[0][5]
     nome_commessa = name_commessa_entire.split("_")[0]
     data_modifica = commessa[1][5]
 
-    fname_1 = 'COMPOSIZIONE_DISTINTE\\' + nome_commessa + '_Distinta_Articoli_Posizioni.xlsx'
-    nuova_commessa = get_structure_from_xlsx(fname_1)
+    fname_1 = 'COMPOSIZIONE_DISTINTE/' + nome_commessa + '_Distinta_Articoli_Posizioni.xlsx'
+    nuova_commessa = standard_rows if standard_rows is not None else read_rows(fname_1)
     print("nuova commessa: ", len(nuova_commessa))
     if fname != "vuoto":
 
-        fname_2 = 'STORICO_DISTINTE\\' + str(fname)
+        fname_2 = 'STORICO_DISTINTE/' + str(fname)
         fname_3 = 'MODIFICHE_DISTINTA.xlsx'
-        template_con_prima_sheet = '\\\\ccesrv00\\Progettazione Elettrica\\Commesse\\Z_TEMPLATE_AUTOGENERAZIONE_DISTINTA\\Commessa_Distinta_Articoli_Posizioni_Template.xlsx'
-        json_tipi_path = '\\\\ccesrv00\\Progettazione Elettrica\\Commesse\\Z_TEMPLATE_AUTOGENERAZIONE_DISTINTA\\luoghi.json'
 
-        vecchia_commessa = get_structure_from_xlsx(fname_2)
+        vecchia_commessa = read_rows(fname_2)
         print("vecchia commessa: ", len(vecchia_commessa))
         red_font = Font(color='00FF0000', italic=True)
         red_background = PatternFill(start_color='00FF0000', end_color='00FF0000', fill_type="solid")
@@ -58,7 +57,7 @@ def controllo_commessa():
 
             # primo foglio
             first_sheet = sheet_list[0]
-            first_sheet_name = first_sheet[0]
+            first_sheet_name = first_sheet
 
             target = wb[last_sheet_name]
             target2 = wb[first_sheet_name]
@@ -76,9 +75,6 @@ def controllo_commessa():
                 name_to_save = str(int(last_sheet_name) + 1)
 
             ss_sheet.title = name_to_save
-            save_workbook_atomic(wb, fname_3)
-
-            wb = opxl.load_workbook(fname_3)
 
             # riapro l ultimo foglio
             sheet_list = wb.sheetnames
@@ -92,13 +88,11 @@ def controllo_commessa():
 
         else:
             #se il file MODIFICHE non esiste, lo creo
-            copyfile(
-                '\\\\ccesrv00\\Progettazione Elettrica\\Commesse\\Z_TEMPLATE_AUTOGENERAZIONE_DISTINTA\\Commessa_Distinta_Articoli_Posizioni_Template.xlsx',
-                fname_3)
+
 
             # fai i controlli e scrivi le modifiche sulla sheet attiva
 
-            wb = opxl.load_workbook(filename=fname_3)
+            wb = templates.new_report()
             # Get the current Active Sheet
             wb_sheet = wb.active
             sheet_list = wb.sheetnames
@@ -407,14 +401,14 @@ def controllo_commessa():
         #wb.save(fname_3)
         if flag_eliminazione == 0:
             copyfile(fname_1,
-                     'STORICO_DISTINTE\\CCS_Distinta articoli Posizioni_' +str(int(num_version_storico)+1)+ '.xlsx')
+                     'STORICO_DISTINTE/CCS_Distinta articoli Posizioni_' +str(int(num_version_storico)+1)+ '.xlsx')
         print("completato!")
 
         #wb.create_sheet(str(int(last_sheet_name)+1))
         #wb.save(fname_3)
         #print(last_sheet)
     else:
-        copyfile(fname_1, 'STORICO_DISTINTE\\CCS_Distinta articoli Posizioni_1.xlsx')
+        copyfile(fname_1, 'STORICO_DISTINTE/CCS_Distinta articoli Posizioni_1.xlsx')
         print("Non sono presenti file nella cartella STORICO_DISTINTE")
 
 

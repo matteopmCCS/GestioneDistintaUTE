@@ -1,0 +1,158 @@
+"""Verifiche UTE con file temporanei e senza Excel COM."""
+
+from contextlib import redirect_stdout
+from io import StringIO
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from openpyxl import Workbook, load_workbook
+
+from full_history import update_history
+from main import run_pipeline
+from path_preferences import load_paths, save_path
+from template_paths import REPORT_TEMPLATE_PATH, TEMPLATE_PATH
+from utility import clear_workbook_caches
+from workbook_name import WORKBOOK_NAME, resolve_workbook
+
+
+HEADERS = ["Pag.", "Nome (SEF)", "Funzione", "Luogo", "Cod. articolo", "Descrizione",
+           "Tipo", "N°Ordine", "Marca", "Qtà", "Lungh.mt", "Motore", "Type",
+           "Qtà effettiva", "Obsoleto", "Kit"]
+
+
+def article(sef="8RN7", kit=None, qty=1, code="A"):
+    return [sef[0], sef, "GEN", "M29", code, "Componente", "", "N", "", qty,
+            "", "", "", qty, "", kit]
+
+
+def write_book(path, *rows):
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "0"
+    sheet.append([None] * 4 + ["Nome progetto", "T01"])
+    sheet.append([None] * 4 + ["Data odierna", "12/01/2026"])
+    sheet.append(HEADERS)
+    for row in rows:
+        sheet.append(row)
+    book.save(path)
+    book.close()
+
+
+class DistintaTest(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.addCleanup(clear_workbook_caches)
+        self.folder = Path(temp.name)
+        self.input = self.folder / WORKBOOK_NAME
+        self.models = self.folder / "modelli"
+        self.models.mkdir()
+        for model in (TEMPLATE_PATH, REPORT_TEMPLATE_PATH):
+            write_book(self.models / model.name)
+        (self.models / "luoghi.json").write_text(json.dumps({"pulpito": ["M29", "", "P"]}))
+        self.log = self.folder / "LogModifiche.log"
+        write_book(self.input, article(), article("8RN8", "K1"))
+        output = redirect_stdout(StringIO())
+        output.__enter__()
+        self.addCleanup(output.__exit__, None, None, None)
+
+    def test_selection_and_preferences(self):
+        self.assertEqual(resolve_workbook(self.folder), self.input)
+        self.assertEqual(resolve_workbook(self.input), self.input)
+        with self.assertRaises(ValueError):
+            resolve_workbook(self.models / TEMPLATE_PATH.name)
+        self.input.unlink()
+        with self.assertRaises(FileNotFoundError):
+            resolve_workbook(self.folder)
+        with patch.dict(os.environ, {"LOCALAPPDATA": str(self.folder)}):
+            save_path("distinta", str(self.input))
+            save_path("modelli", str(self.models))
+            self.assertEqual(load_paths(), {"distinta": str(self.input), "modelli": str(self.models)})
+
+    @patch("auto_generazione_distinta.preview")
+    def test_pipeline(self, preview):
+        phases = []
+        cwd = Path.cwd()
+        run_pipeline(self.folder, lambda i, n, label: phases.append((i, n)), template_directory=self.models)
+        self.assertEqual(phases, [(i, 8) for i in range(1, 9)])
+        for root, name in [(self.folder, "T01"), (self.folder / "K1", "K1")]:
+            self.assertTrue((root / "NAVISION" / f"{name}_P_pulpito.csv").is_file())
+            path = root / "COMPOSIZIONE_DISTINTE" / f"{name}_Distinta_Articoli_Posizioni_pulpito.xlsx"
+            self.assertTrue(path.with_suffix(".pdf").is_file())
+            book = load_workbook(path)
+            self.assertEqual(book.active.max_row, 4)
+            self.assertEqual(book.active["B4"].value, "8RN7" if name == "T01" else "8RN8")
+            book.close()
+        run_pipeline(self.input, template_directory=self.models)
+        self.assertEqual(len(list((self.folder / "STORICO").glob("*.xlsx"))), 1)
+        write_book(self.input, article(qty=2), article("8RN8", "K1", 3))
+        run_pipeline(self.input, template_directory=self.models)
+        self.assertTrue((self.folder / "MODIFICHE_DISTINTA.xlsx").is_file())
+        self.assertTrue((self.folder / "K1/MODIFICHE_DISTINTA_K1.xlsx").is_file())
+        self.assertEqual(Path.cwd(), cwd)
+        self.assertEqual(preview.call_count, 3)
+        text = self.log.read_text(encoding="utf-8")
+        self.assertIn("Prima esecuzione: creazione cartelle", text)
+        self.assertIn("Nessuna modifica rilevata", text)
+        self.assertIn("Versioni _0 → _1", text)
+        self.assertIn("J (Qtà): 1 → 2", text)
+        self.assertIn("Kit 'K1'", text)
+
+    def test_history(self):
+        write_book(self.input, article(), article("8RN8"), article("8X", code="B"))
+        update_history(self.input)
+        write_book(self.input, [], article("9RN8"), article("9RN7", "K2"), article("9Y", code="C"))
+        update_history(self.input)
+        text = self.log.read_text(encoding="utf-8")
+        self.assertIn("Macchina → Kit 'K2' | Articolo 'A' | Riga Excel 4 → 6", text)
+        self.assertIn("RIGA AGGIUNTA", text)
+        self.assertIn("RIGA RIMOSSA", text)
+        self.assertIn("B (Nome (SEF)): '8RN7' → '9RN7'", text)
+
+    @patch("auto_generazione_distinta.preview", side_effect=RuntimeError("Excel"))
+    def test_failure(self, preview):
+        cwd = Path.cwd()
+        with self.assertRaises(RuntimeError):
+            run_pipeline(self.input, template_directory=self.models)
+        self.assertEqual(Path.cwd(), cwd)
+        (self.models / TEMPLATE_PATH.name).unlink()
+        with self.assertRaises(FileNotFoundError):
+            run_pipeline(self.input, template_directory=self.models)
+        preview.assert_called_once()
+        self.assertFalse(self.log.exists())
+        text = (self.folder / "LogElaborazione.log").read_text(encoding="utf-8")
+        self.assertEqual(text.count("ERRORE: elaborazione interrotta"), 2)
+        self.assertEqual(text.count("Durata:"), 2)
+
+    def test_duplicates_and_other_archives(self):
+        update_history(self.input)
+        archive = self.folder / "STORICO"
+        (archive / "Altro_90.xlsx").touch()
+        write_book(self.input, article(), article("8RN8", "K1"), article(), article())
+        update_history(self.input)
+        self.assertIn("RIGA AGGIUNTA (2)", self.log.read_text(encoding="utf-8"))
+        self.assertTrue((archive / f"{self.input.stem}_1.xlsx").exists())
+        write_book(self.input, article("8RN8", "K1"), article())
+        update_history(self.input)
+        self.assertIn("RIGA RIMOSSA (2)", self.log.read_text(encoding="utf-8"))
+
+    @patch("auto_generazione_distinta.preview")
+    def test_log_migration_and_template_folder(self, preview):
+        old = self.folder / "Elaborazione_distinta.log"
+        old.write_text("Test precedente\n", encoding="utf-8")
+        with patch("template_paths.TEMPLATE_DIRECTORY", self.models):
+            other = self.folder / "modelli locali"
+            other.mkdir()
+            for model in self.models.glob("*.xlsx"):
+                (other / model.name).write_bytes(model.read_bytes())
+            run_pipeline(self.input, template_directory=other)
+        self.assertFalse(old.exists())
+        log = (self.folder / "LogElaborazione.log").read_text(encoding="utf-8")
+        self.assertTrue(log.startswith("Test precedente"))
+        self.assertIn(str(other), log)
+        self.assertIn(str(self.models / "luoghi.json"), log)
+        preview.assert_called_once()

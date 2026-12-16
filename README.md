@@ -4,6 +4,10 @@ Il programma richiede Windows e Microsoft Excel installato per il ricalcolo via 
 
 ## Avvio
 
+Su Windows avviare [GeneratoreDistinta_UTE.exe](./GeneratoreDistinta_UTE.exe) con un doppio clic. È possibile scegliere la distinta anche se si trova in una cartella diversa dall’eseguibile.
+
+### Avvio dai sorgenti
+
 Da PowerShell nella cartella del progetto, con Python 3.11 o 3.12:
 
 ```powershell
@@ -44,4 +48,4 @@ python -m pip install -r requirements-build.txt
 python -m PyInstaller --noconfirm main.spec
 ```
 
-Usare il nuovo `dist\GeneratoreDistinta.exe`. Il file EXE nella cartella principale è la versione precedente.
+La compilazione produce `dist\GeneratoreDistinta_UTE.exe`. Per aggiornare la copia distribuita, copiarla nella cartella principale del progetto.

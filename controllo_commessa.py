@@ -1,6 +1,6 @@
 from utility import *
 from template_paths import load_templates
-from storico_distinta import history_paths, open_change_report, save_history_version
+from storico_distinta import MACHINE_HISTORY_DIRECTORY, history_paths, open_change_report, save_history_version
 from workbook_name import WORKBOOK_NAME
 from openpyxl.styles import Font, PatternFill
 
@@ -18,7 +18,7 @@ def controllo_commessa(templates=None, standard_rows=None):
     fname_1 = 'COMPOSIZIONE_DISTINTE/' + nome_commessa + '_Distinta_Articoli_Posizioni.xlsx'
     nuova_commessa = standard_rows if standard_rows is not None else read_rows(fname_1)
     print("nuova commessa: ", len(nuova_commessa))
-    previous, destination, version = history_paths("STORICO_DISTINTE", Path(fname_0).stem)
+    previous, destination, version = history_paths(MACHINE_HISTORY_DIRECTORY, Path(fname_0).stem)
     if previous is not None:
         fname_3 = 'MODIFICHE_DISTINTA.xlsx'
 

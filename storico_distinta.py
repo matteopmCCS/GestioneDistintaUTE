@@ -11,11 +11,29 @@ from openpyxl import load_workbook
 from utility import EXPECTED_COLUMNS, VERSIONED_XLSX, get_last_file_version, save_workbook_atomic
 
 
+MACHINE_HISTORY_DIRECTORY = "STORICO_DISTINTE_MACCHINA"
+KIT_HISTORY_DIRECTORY = "STORICO_DISTINTE_KIT"
+LEGACY_HISTORY_DIRECTORY = "STORICO_DISTINTE"
+
+
 def history_paths(directory, stem):
     directory = Path(directory)
-    latest = get_last_file_version(directory, base=stem)
-    previous = None if latest == "vuoto" else directory / latest
-    version = 0 if previous is None else int(VERSIONED_XLSX.fullmatch(latest)["version"]) + 1
+    legacy = directory.with_name(LEGACY_HISTORY_DIRECTORY)
+    if legacy.is_dir() and not directory.exists():
+        legacy.rename(directory)
+
+    # Se esistono entrambe le cartelle, cerca la versione più alta senza unire gli archivi.
+    previous = None
+    latest_version = -1
+    for folder in (directory, legacy):
+        latest = get_last_file_version(folder, base=stem)
+        if latest == "vuoto":
+            continue
+        version = int(VERSIONED_XLSX.fullmatch(latest)["version"])
+        if version > latest_version:
+            previous = folder / latest
+            latest_version = version
+    version = latest_version + 1
     return previous, directory / f"{stem}_{version}.xlsx", version
 
 

@@ -93,9 +93,6 @@ def auto_generazione_distinta(templates=None):
                 dst_path = os.path.join(dest, d)
                 shutil.move(src_path, dst_path)
 
-    if not (os.path.exists("STORICO_DISTINTE")):
-        os.mkdir("STORICO_DISTINTE")
-
     standard_rows = removeKit(fname, templates)
 
     for element, luogo in LUOGHI.items():

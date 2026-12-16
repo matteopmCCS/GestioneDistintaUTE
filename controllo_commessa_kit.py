@@ -1,6 +1,6 @@
 from utility import *
 from template_paths import load_templates
-from storico_distinta import history_paths, open_change_report, save_history_version
+from storico_distinta import KIT_HISTORY_DIRECTORY, history_paths, open_change_report, save_history_version
 from workbook_name import WORKBOOK_NAME
 from openpyxl.styles import Font, PatternFill
 
@@ -24,7 +24,7 @@ def controllo_commessa_kit(templates=None):
         print("Controllo modifiche kit " + kit+" in corso...",end="")
         stem = f"{Path(origin_file).stem}_{kit}"
         fname_1 = Path(kit) / f"{stem}.xlsx"
-        previous, destination, version = history_paths(Path(kit) / "STORICO_DISTINTE", stem)
+        previous, destination, version = history_paths(Path(kit) / KIT_HISTORY_DIRECTORY, stem)
         RIGA_INIZIALE = 4
         if previous is not None:
             fname_3 = Path(kit) / f"MODIFICHE_DISTINTA_{kit}.xlsx"

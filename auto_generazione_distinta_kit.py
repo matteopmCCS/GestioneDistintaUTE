@@ -34,7 +34,6 @@ def auto_generazione_distinta_kit(templates=None):
             os.mkdir(""+k)
             os.mkdir(k+"/COMPOSIZIONE_DISTINTE")
             os.mkdir(k+"/NAVISION")
-            os.mkdir(k+"/STORICO_DISTINTE")
 
     for kit, kit_rows in rows_by_kit.items():
         print("")

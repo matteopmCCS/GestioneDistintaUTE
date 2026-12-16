@@ -231,3 +231,55 @@ class DistintaTest(unittest.TestCase):
                         self.assertEqual(image._data(), logo)
                 finally:
                     book.close()
+
+    @patch("auto_generazione_distinta.preview")
+    def test_synchronized_machine_and_kit_versions(self, preview):
+        stem = self.input.stem
+        scopes = [
+            (self.folder, stem, "MODIFICHE_DISTINTA.xlsx"),
+            (self.folder / "K1", f"{stem}_K1", "MODIFICHE_DISTINTA_K1.xlsx"),
+            (self.folder / "K2", f"{stem}_K2", "MODIFICHE_DISTINTA_K2.xlsx"),
+        ]
+
+        def verify(scope, quantities, first_version=0):
+            folder, basename, report_name = scope
+            expected = range(first_version, first_version + len(quantities))
+            snapshots = folder / "STORICO_DISTINTE"
+            self.assertEqual({p.name for p in snapshots.glob("*.xlsx")},
+                             {f"{basename}_{version}.xlsx" for version in expected})
+            report = folder / report_name
+            if len(quantities) == 1:
+                self.assertFalse(report.exists())
+                return
+            book = load_workbook(report)
+            try:
+                self.assertEqual(book.sheetnames, [str(version) for version in list(expected)[1:]])
+                for version, (old, new) in zip(list(expected)[1:], zip(quantities, quantities[1:])):
+                    sheet = book[str(version)]
+                    self.assertEqual(sheet["J4"].value, f"{new} ({old})")
+                    self.assertIsNone(sheet["J5"].value)
+            finally:
+                book.close()
+
+        for machine, kit in ((1, 1), (2, 1), (2, 2), (3, 3), (3, 3)):
+            write_book(self.input, article(qty=machine), article("8RN8", "K1", kit),
+                       article("8RN9", "K2", 7))
+            run_pipeline(self.input, template_directory=self.models)
+            if (machine, kit) == (1, 1):
+                for scope in scopes:
+                    verify(scope, [1])
+            if (machine, kit) == (2, 2):
+                # Simula una versione creata dal vecchio programma usando tutta la distinta.
+                snapshot = scopes[1][0] / "STORICO_DISTINTE" / f"{stem}_K1_1.xlsx"
+                snapshot.write_bytes(self.input.read_bytes())
+
+        verify(scopes[0], [1, 2, 3])
+        verify(scopes[1], [1, 2, 3])
+        verify(scopes[2], [7])
+        snapshot = scopes[1][0] / "STORICO_DISTINTE" / f"{stem}_K1_2.xlsx"
+        book = load_workbook(snapshot)
+        try:
+            self.assertEqual(book.active["P4"].value, "K1")
+            self.assertIsNone(book.active["P5"].value)
+        finally:
+            book.close()

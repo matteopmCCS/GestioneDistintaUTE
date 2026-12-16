@@ -112,7 +112,6 @@ def controllo_commessa_kit(templates=None):
 
             if last_sheet_name in wb.sheetnames and any(c.isalpha() for c in last_sheet_name):
                 wb.remove(wb[last_sheet_name])
-                save_workbook_atomic(wb, fname_3)
 
             # Indicizza le righe per evitare il confronto completo tra le due distinte.
             old_rows_by_key = index_rows_by_identity(vecchia_commessa, include_kit=True)
@@ -373,8 +372,6 @@ def controllo_commessa_kit(templates=None):
                         # print("cambia colore di tutte le celle in rosso")
                 flag_trovato = 0
 
-            save_workbook_atomic(wb, fname_3)
-
             RIGA_INIZIALE = 4
             if (wb_sheet.cell(row=RIGA_INIZIALE, column=1).value == None) and \
                     (wb_sheet.cell(row=RIGA_INIZIALE, column=2).value == None) and \
@@ -401,11 +398,12 @@ def controllo_commessa_kit(templates=None):
 
 
                 if len(sheet_list) < 2 or (sheet_list[0] == '0' and sheet_list[1] == num_version_storico):
-                    os.remove(fname_3)
+                    Path(fname_3).unlink(missing_ok=True)
                 else:
                     wb.remove(wb[last_sheet_name])
-                    save_workbook_atomic(wb, fname_3)
+                    save_workbook_atomic(templates.apply_source_images(wb), fname_3)
             if flag_eliminazione == 0:
+                save_workbook_atomic(templates.apply_source_images(wb), fname_3)
 
                 copyfile('CCS_Distinta articoli Posizioni.xlsx',
                          kit+'/STORICO_DISTINTE/CCS_Distinta articoli Posizioni_' +kit+"_"+str(int(num_version_storico)+1) + '.xlsx')

@@ -368,7 +368,6 @@ def controllo_commessa(templates=None, standard_rows=None):
                     RIGA_INIZIALE = RIGA_INIZIALE +1
                     #print("cambia colore di tutte le celle in rosso")
             flag_trovato = 0
-        save_workbook_atomic(wb, fname_3)
         RIGA_INIZIALE=4
         if (wb_sheet.cell(row=RIGA_INIZIALE, column=1).value == None) and \
                 (wb_sheet.cell(row=RIGA_INIZIALE, column=2).value == None) and \
@@ -394,12 +393,12 @@ def controllo_commessa(templates=None, standard_rows=None):
             last_sheet_name = last_sheet[0]
 
             if len(sheet_list) < 2 or (sheet_list[0] == '0' and sheet_list[1] == num_version_storico):
-                os.remove(fname_3)
+                Path(fname_3).unlink(missing_ok=True)
             else:
-                wb.remove(wb[last_sheet_name])
-                #wb.save(fname_3)
+                save_workbook_atomic(templates.apply_source_images(wb), fname_3)
         #wb.save(fname_3)
         if flag_eliminazione == 0:
+            save_workbook_atomic(templates.apply_source_images(wb), fname_3)
             copyfile(fname_1,
                      'STORICO_DISTINTE/CCS_Distinta articoli Posizioni_' +str(int(num_version_storico)+1)+ '.xlsx')
         print("completato!")

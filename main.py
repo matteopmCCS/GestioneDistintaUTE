@@ -72,6 +72,10 @@ def _process_workbook(workbook_path, on_stage, templates):
 
     standard_rows = None
 
+    def preview_and_read_images():
+        agd.preview()
+        templates.read_source_images(workbook_path)
+
     def generate_standard():
         nonlocal standard_rows
         standard_rows = agd.auto_generazione_distinta(templates)
@@ -82,7 +86,7 @@ def _process_workbook(workbook_path, on_stage, templates):
         standard_rows = None
 
     stages = (
-        ("Aggiornamento formule Excel", agd.preview),
+        ("Aggiornamento formule Excel", preview_and_read_images),
         ("Generazione distinte standard", generate_standard),
         ("Confronto storico standard", compare_standard),
         ("Controllo colori standard", ccol.controllo_colori),

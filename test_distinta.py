@@ -175,3 +175,59 @@ class DistintaTest(unittest.TestCase):
             with (folder / "NAVISION" / f"{name}_1_bordo.csv").open() as stream:
                 self.assertEqual(len(stream.readlines()), 3)
         preview.assert_called_once()
+
+    @patch("auto_generazione_distinta.preview")
+    def test_selected_logo_on_generated_workbooks(self, preview):
+        from io import BytesIO
+
+        from openpyxl.drawing.image import Image
+        from openpyxl.drawing.spreadsheet_drawing import AnchorMarker, TwoCellAnchor
+        from PIL import Image as RasterImage
+
+        def add_logo(path, color):
+            png = BytesIO()
+            RasterImage.new("RGB", (80, 20), color).save(png, "PNG")
+            contents = png.getvalue()
+            png.seek(0)
+            anchor = TwoCellAnchor(
+                editAs="oneCell",
+                _from=AnchorMarker(col=1, row=1, colOff=128, rowOff=512),
+                to=AnchorMarker(col=3, row=2, colOff=800),
+            )
+            book = load_workbook(path)
+            book.active.add_image(Image(png), anchor)
+            book.save(path)
+            book.close()
+            return contents
+
+        for model in (TEMPLATE_PATH, REPORT_TEMPLATE_PATH):
+            add_logo(self.models / model.name, "blue")
+        for qty in (1, 2, 3):
+            write_book(self.input, article(qty=qty), article("8RN8", "K1", qty),
+                       article("8RN9", code=""))
+            logo = add_logo(self.input, "red")
+            # Riproduce l'ingresso dell'interfaccia, passando il percorso selezionato.
+            run_pipeline(self.input, template_directory=self.models)
+
+        self.assertEqual(preview.call_count, 3)
+        outputs = [path for path in self.folder.rglob("*.xlsx")
+                   if path != self.input and path.parent != self.models]
+        self.assertGreater(len(outputs), 10)
+        for path in outputs:
+            with self.subTest(path=path.relative_to(self.folder)):
+                book = load_workbook(path)
+                try:
+                    for sheet in book.worksheets:
+                        self.assertEqual(len(sheet._images), 1)
+                        image, = sheet._images
+                        self.assertEqual(image.anchor.editAs, "oneCell")
+                        self.assertEqual(image.anchor._from.col, 1)
+                        self.assertEqual(image.anchor._from.row, 1)
+                        self.assertEqual(image.anchor._from.colOff, 128)
+                        self.assertEqual(image.anchor._from.rowOff, 512)
+                        self.assertEqual(image.anchor.to.col, 3)
+                        self.assertEqual(image.anchor.to.row, 2)
+                        self.assertEqual(image.anchor.to.colOff, 800)
+                        self.assertEqual(image._data(), logo)
+                finally:
+                    book.close()

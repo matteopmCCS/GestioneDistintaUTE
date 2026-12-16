@@ -244,7 +244,7 @@ class DistintaTest(unittest.TestCase):
         def verify(scope, quantities, first_version=0):
             folder, basename, report_name = scope
             expected = range(first_version, first_version + len(quantities))
-            snapshots = folder / "STORICO_DISTINTE"
+            snapshots = folder / ("STORICO_DISTINTE_MACCHINA" if folder == self.folder else "STORICO_DISTINTE_KIT")
             self.assertEqual({p.name for p in snapshots.glob("*.xlsx")},
                              {f"{basename}_{version}.xlsx" for version in expected})
             report = folder / report_name
@@ -268,18 +268,37 @@ class DistintaTest(unittest.TestCase):
             if (machine, kit) == (1, 1):
                 for scope in scopes:
                     verify(scope, [1])
+                    folder = scope[0]
+                    target = "STORICO_DISTINTE_MACCHINA" if folder == self.folder else "STORICO_DISTINTE_KIT"
+                    (folder / target).rename(folder / "STORICO_DISTINTE")
             if (machine, kit) == (2, 2):
                 # Simula una versione creata dal vecchio programma usando tutta la distinta.
-                snapshot = scopes[1][0] / "STORICO_DISTINTE" / f"{stem}_K1_1.xlsx"
+                snapshot = scopes[1][0] / "STORICO_DISTINTE_KIT" / f"{stem}_K1_1.xlsx"
                 snapshot.write_bytes(self.input.read_bytes())
 
         verify(scopes[0], [1, 2, 3])
         verify(scopes[1], [1, 2, 3])
         verify(scopes[2], [7])
-        snapshot = scopes[1][0] / "STORICO_DISTINTE" / f"{stem}_K1_2.xlsx"
+        for folder, _, _ in scopes:
+            self.assertFalse((folder / "STORICO_DISTINTE").exists())
+        snapshot = scopes[1][0] / "STORICO_DISTINTE_KIT" / f"{stem}_K1_2.xlsx"
         book = load_workbook(snapshot)
         try:
             self.assertEqual(book.active["P4"].value, "K1")
             self.assertIsNone(book.active["P5"].value)
         finally:
             book.close()
+
+    def test_find_latest_when_both_history_folders_exist(self):
+        from storico_distinta import history_paths
+
+        old = self.folder / "STORICO_DISTINTE"
+        new = self.folder / "STORICO_DISTINTE_MACCHINA"
+        old.mkdir()
+        new.mkdir()
+        stem = self.input.stem
+        latest = old / f"{stem}_12.xlsx"
+        latest.touch()
+        (new / f"{stem}_9.xlsx").touch()
+        self.assertEqual(history_paths(new, stem), (latest, new / f"{stem}_13.xlsx", 13))
+        self.assertTrue(latest.is_file())

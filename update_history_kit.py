@@ -1,15 +1,11 @@
-from utility import *
-from shutil import copyfile
-import os
+from pathlib import Path
+
+from storico_distinta import KIT_HISTORY_DIRECTORY, history_paths, save_history_version
+from workbook_name import WORKBOOK_NAME
+
 
 def update_history_kit(kit):
-    # creo una copia v_0 in STORICO_DISTINTE
-    directory_path = kit+"\\STORICO_DISTINTE"
-    count = 0
-    for item in os.listdir(directory_path):
-        item_path = os.path.join(directory_path, item)
-        if os.path.isfile(item_path):
-            count = count + 1
-
-    copyfile(kit+'\\CCS_Distinta articoli Posizioni_'+kit+'.xlsx',
-             kit+'\\STORICO_DISTINTE\\CCS_Distinta articoli Posizioni_' +kit+"_"+ str(count) + '.xlsx')
+    folder = Path(kit)
+    stem = f"{Path(WORKBOOK_NAME).stem}_{kit}"
+    _, destination, _ = history_paths(folder / KIT_HISTORY_DIRECTORY, stem)
+    save_history_version(folder / f"{stem}.xlsx", destination)

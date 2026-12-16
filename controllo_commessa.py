@@ -1,22 +1,13 @@
 from utility import *
 from template_paths import load_templates
-from shutil import copyfile
-import openpyxl as opxl
+from storico_distinta import history_paths, open_change_report, save_history_version
+from workbook_name import WORKBOOK_NAME
 from openpyxl.styles import Font, PatternFill
-import os
-import time
 
 def controllo_commessa(templates=None, standard_rows=None):
     templates = templates or load_templates()
     print("\nControllo modifiche distinta in corso...", end="")
-    fname = get_last_file_version("STORICO_DISTINTE")
-
-    #salvo il numero dell'ultima versione
-    fname_sub = fname.replace('CCS_Distinta articoli Posizioni_','')
-    num_version_storico = fname_sub.replace('.xlsx','')
-
-    flag_eliminazione = 0
-    fname_0 = 'CCS_Distinta articoli Posizioni.xlsx'
+    fname_0 = WORKBOOK_NAME
 
     commessa = read_rows(fname_0)
 
@@ -27,12 +18,11 @@ def controllo_commessa(templates=None, standard_rows=None):
     fname_1 = 'COMPOSIZIONE_DISTINTE/' + nome_commessa + '_Distinta_Articoli_Posizioni.xlsx'
     nuova_commessa = standard_rows if standard_rows is not None else read_rows(fname_1)
     print("nuova commessa: ", len(nuova_commessa))
-    if fname != "vuoto":
-
-        fname_2 = 'STORICO_DISTINTE/' + str(fname)
+    previous, destination, version = history_paths("STORICO_DISTINTE", Path(fname_0).stem)
+    if previous is not None:
         fname_3 = 'MODIFICHE_DISTINTA.xlsx'
 
-        vecchia_commessa = read_rows(fname_2)
+        vecchia_commessa = read_rows(previous)
         print("vecchia commessa: ", len(vecchia_commessa))
         red_font = Font(color='00FF0000', italic=True)
         red_background = PatternFill(start_color='00FF0000', end_color='00FF0000', fill_type="solid")
@@ -45,71 +35,10 @@ def controllo_commessa(templates=None, standard_rows=None):
 
 
         RIGA_INIZIALE = 4
-        #se il file MODIFICHE esiste
-        if os.path.isfile(fname_3):  # se file modifiche esiste
-            # copia l'ultima sheet
-            wb = opxl.load_workbook(fname_3)
-            sheet_list = wb.sheetnames
+        wb, wb_sheet = open_change_report(fname_3, templates, version)
+        wb_sheet.cell(row=1, column=6).value = nome_commessa
+        wb_sheet.cell(row=2, column=6).value = data_modifica
 
-            # ultimo foglio
-            last_sheet = sheet_list[-1:]
-            last_sheet_name = last_sheet[0]
-
-            # primo foglio
-            first_sheet = sheet_list[0]
-            first_sheet_name = first_sheet
-
-            target = wb[last_sheet_name]
-            target2 = wb[first_sheet_name]
-
-            wb.copy_worksheet(target2)  # aggiungo un foglio al file modifiche.xlsx
-
-            sheet_list = wb.sheetnames
-            last_sheet = sheet_list[-1:]
-            last_sheet_name_2 = last_sheet[0]
-
-            ss_sheet = wb[last_sheet_name_2]
-            if (any(c.isalpha() for c in last_sheet_name)):
-                name_to_save = last_sheet_name
-            else:
-                name_to_save = str(int(last_sheet_name) + 1)
-
-            ss_sheet.title = name_to_save
-
-            # riapro l ultimo foglio
-            sheet_list = wb.sheetnames
-            last_sheet = sheet_list[-1:]
-            last_sheet_name = last_sheet[0]
-
-            wb_sheet = wb[last_sheet_name]
-
-            wb_sheet.cell(row=1, column=6).value = nome_commessa
-            wb_sheet.cell(row=2, column=6).value = data_modifica
-
-        else:
-            #se il file MODIFICHE non esiste, lo creo
-
-
-            # fai i controlli e scrivi le modifiche sulla sheet attiva
-
-            wb = templates.new_report()
-            # Get the current Active Sheet
-            wb_sheet = wb.active
-            sheet_list = wb.sheetnames
-            last_sheet = sheet_list[-1:]
-            last_sheet_name = last_sheet[0]
-            ss_sheet = wb[last_sheet_name]
-            # if (num_version_storico == '0'):
-            #     ss_sheet.title = str(int(num_version_storico) + 1)
-            # else:
-            #     ss_sheet.title = num_version_storico
-            ss_sheet.title = num_version_storico
-            wb_sheet.cell(row=1, column=6).value = nome_commessa
-            wb_sheet.cell(row=2, column=6).value = data_modifica
-
-        # if(any(c.isalpha() for c in last_sheet_name)):
-        #     wb.remove(wb[last_sheet_name])
-        #     wb.save(fname_3)
         # Indicizza le righe per evitare il confronto completo tra le due distinte.
         old_rows_by_key = index_rows_by_identity(vecchia_commessa)
         new_rows_by_key = index_rows_by_identity(nuova_commessa)
@@ -368,46 +297,12 @@ def controllo_commessa(templates=None, standard_rows=None):
                     RIGA_INIZIALE = RIGA_INIZIALE +1
                     #print("cambia colore di tutte le celle in rosso")
             flag_trovato = 0
-        RIGA_INIZIALE=4
-        if (wb_sheet.cell(row=RIGA_INIZIALE, column=1).value == None) and \
-                (wb_sheet.cell(row=RIGA_INIZIALE, column=2).value == None) and \
-                (wb_sheet.cell(row=RIGA_INIZIALE, column=3).value == None) and \
-                (wb_sheet.cell(row=RIGA_INIZIALE, column=4).value == None) and \
-                (wb_sheet.cell(row=RIGA_INIZIALE, column=5).value == None) and \
-                (wb_sheet.cell(row=RIGA_INIZIALE, column=6).value == None) and \
-                (wb_sheet.cell(row=RIGA_INIZIALE, column=7).value == None) and \
-                (wb_sheet.cell(row=RIGA_INIZIALE, column=8).value == None) and \
-                (wb_sheet.cell(row=RIGA_INIZIALE, column=9).value == None) and \
-                (wb_sheet.cell(row=RIGA_INIZIALE, column=10).value == None) and \
-                (wb_sheet.cell(row=RIGA_INIZIALE, column=11).value == None) and \
-                (wb_sheet.cell(row=RIGA_INIZIALE, column=12).value == None) and \
-                (wb_sheet.cell(row=RIGA_INIZIALE, column=13).value == None) and \
-                (wb_sheet.cell(row=RIGA_INIZIALE, column=14).value == None) and \
-                (wb_sheet.cell(row=RIGA_INIZIALE, column=15).value == None) and \
-                (wb_sheet.cell(row=RIGA_INIZIALE, column=16).value == None):
-            flag_eliminazione = 1
-
-        if flag_eliminazione == 1:
-            sheet_list = wb.sheetnames
-            last_sheet = sheet_list[-1:]
-            last_sheet_name = last_sheet[0]
-
-            if len(sheet_list) < 2 or (sheet_list[0] == '0' and sheet_list[1] == num_version_storico):
-                Path(fname_3).unlink(missing_ok=True)
-            else:
-                save_workbook_atomic(templates.apply_source_images(wb), fname_3)
-        #wb.save(fname_3)
-        if flag_eliminazione == 0:
-            save_workbook_atomic(templates.apply_source_images(wb), fname_3)
-            copyfile(fname_1,
-                     'STORICO_DISTINTE/CCS_Distinta articoli Posizioni_' +str(int(num_version_storico)+1)+ '.xlsx')
+        try:
+            if RIGA_INIZIALE > 4:
+                save_history_version(fname_1, destination, templates.apply_source_images(wb), fname_3)
+        finally:
+            wb.close()
         print("completato!")
-
-        #wb.create_sheet(str(int(last_sheet_name)+1))
-        #wb.save(fname_3)
-        #print(last_sheet)
     else:
-        copyfile(fname_1, 'STORICO_DISTINTE/CCS_Distinta articoli Posizioni_1.xlsx')
-        print("Non sono presenti file nella cartella STORICO_DISTINTE")
-
-
+        save_history_version(fname_1, destination)
+        print("Prima versione archiviata.")

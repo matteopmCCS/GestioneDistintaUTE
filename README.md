@@ -31,6 +31,8 @@ Da console, `python main.py --console` usa la cartella corrente e i modelli azie
 
 Le sette fasi UTE restano nello stesso ordine. Dopo il ricalcolo Excel vengono generati i file XLSX, PDF e CSV, confrontati gli storici e controllati i colori prima per la macchina e poi per i kit. Restano le cartelle `COMPOSIZIONE_DISTINTE`, `NAVISION`, `STORICO_DISTINTE` e quelle dei kit.
 
+In `STORICO_DISTINTE` la macchina e ogni kit hanno una numerazione indipendente. Il primo salvataggio usa il suffisso `_0.xlsx`. La prima modifica produce il file `_1.xlsx` e il foglio `1` nel relativo report delle modifiche. Le modifiche successive incrementano entrambi i numeri. Gli storici esistenti proseguono dall'ultima versione disponibile.
+
 L'ottava fase archivia la distinta completa in `STORICO` a partire dalla versione `_0`. I due registri UTF-8 vengono aggiornati in coda accanto alla distinta.
 
 - `LogElaborazione.log` riporta avvio, percorsi, fasi, messaggi, esito, eventuali errori e durata. Se presente, il vecchio `Elaborazione_distinta.log` viene rinominato al primo utilizzo.

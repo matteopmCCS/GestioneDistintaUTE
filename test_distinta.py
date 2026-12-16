@@ -2,7 +2,6 @@
 
 from contextlib import redirect_stdout
 from io import StringIO
-import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -53,7 +52,6 @@ class DistintaTest(unittest.TestCase):
         self.models.mkdir()
         for model in (TEMPLATE_PATH, REPORT_TEMPLATE_PATH):
             write_book(self.models / model.name)
-        (self.models / "luoghi.json").write_text(json.dumps({"pulpito": ["M29", "", "P"]}))
         self.log = self.folder / "LogModifiche.log"
         write_book(self.input, article(), article("8RN8", "K1"))
         output = redirect_stdout(StringIO())
@@ -80,7 +78,7 @@ class DistintaTest(unittest.TestCase):
         run_pipeline(self.folder, lambda i, n, label: phases.append((i, n)), template_directory=self.models)
         self.assertEqual(phases, [(i, 8) for i in range(1, 9)])
         for root, name in [(self.folder, "T01"), (self.folder / "K1", "K1")]:
-            self.assertTrue((root / "NAVISION" / f"{name}_P_pulpito.csv").is_file())
+            self.assertTrue((root / "NAVISION" / f"{name}_3_pulpito.csv").is_file())
             path = root / "COMPOSIZIONE_DISTINTE" / f"{name}_Distinta_Articoli_Posizioni_pulpito.xlsx"
             self.assertTrue(path.with_suffix(".pdf").is_file())
             book = load_workbook(path)
@@ -154,5 +152,26 @@ class DistintaTest(unittest.TestCase):
         log = (self.folder / "LogElaborazione.log").read_text(encoding="utf-8")
         self.assertTrue(log.startswith("Test precedente"))
         self.assertIn(str(other), log)
-        self.assertIn(str(self.models / "luoghi.json"), log)
+        self.assertNotIn("luoghi.json", log)
+        preview.assert_called_once()
+
+    @patch("auto_generazione_distinta.preview")
+    def test_embedded_locations_ignore_external_json(self, preview):
+        (self.models / "luoghi.json").write_text("non valido", encoding="utf-8")
+        rows = []
+        for kit in (None, "K1"):
+            for index, location in enumerate(("M29", "BM", "M01", "C01", "M01.E", "M01.R", "M02")):
+                row = article(f"8RN{index}", kit, code="A" if index < 6 else "")
+                row[3] = location
+                rows.append(row)
+        write_book(self.input, *rows)
+        run_pipeline(self.input, template_directory=self.models)
+        for folder, name in ((self.folder, "T01"), (self.folder / "K1", "K1")):
+            suffixes = {"1_bordo", "2_quadro", "3_pulpito", "4_elettrom", "5_repitching"}
+            self.assertEqual({p.name for p in (folder / "NAVISION").glob("*.csv")},
+                             {f"{name}_{suffix}.csv" for suffix in suffixes})
+            output = folder / "COMPOSIZIONE_DISTINTE"
+            self.assertTrue((output / f"{name}_Distinta_Articoli_Posizioni_errori.xlsx").is_file())
+            with (folder / "NAVISION" / f"{name}_1_bordo.csv").open() as stream:
+                self.assertEqual(len(stream.readlines()), 3)
         preview.assert_called_once()

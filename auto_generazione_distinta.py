@@ -3,7 +3,7 @@ import shutil
 from pathlib import Path
 
 from utility import *
-from template_paths import load_templates
+from template_paths import LUOGHI, load_templates
 import csv
 import re
 import create_pdf as pdf
@@ -48,8 +48,6 @@ def auto_generazione_distinta(templates=None):
     name_commessa_entire = excel_structure_commessa[0][5]
     name_commessa = name_commessa_entire.split("_")[0]
     data_creazione = excel_structure_commessa[1][5]
-
-    json_data = templates.locations
 
     move = False
     dir = []
@@ -100,7 +98,7 @@ def auto_generazione_distinta(templates=None):
 
     standard_rows = removeKit(fname, templates)
 
-    for element in json_data:
+    for element, luogo in LUOGHI.items():
         # Contatori riga iniziale
         write_row_pulpito = RIGA_INIZIALE
         write_row_quadro = RIGA_INIZIALE
@@ -114,8 +112,6 @@ def auto_generazione_distinta(templates=None):
 
         # Creazione xlsx
         output_name_file = 'COMPOSIZIONE_DISTINTE/' + name_commessa + '_Distinta_Articoli_Posizioni_' + str(element) + '.xlsx'
-
-        luogo = json_data[element]
 
         wb = templates.new_model()
         # Get the current Active Sheet

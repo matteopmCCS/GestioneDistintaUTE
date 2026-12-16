@@ -1,7 +1,7 @@
 import os
 import shutil
 from utility import *
-from template_paths import load_templates
+from template_paths import LUOGHI, load_templates
 from shutil import copyfile
 import csv
 import re
@@ -27,8 +27,6 @@ def auto_generazione_distinta_kit(templates=None):
         kit = row[15]
         if kit not in ("", "Kit"):
             rows_by_kit.setdefault(kit, []).append(row)
-
-    json_data = templates.locations
 
     # creo cartelle per ogni kit presente
     for k in rows_by_kit:
@@ -61,7 +59,7 @@ def auto_generazione_distinta_kit(templates=None):
         copy_name_file_compdist= kit + '/COMPOSIZIONE_DISTINTE/' + kit + '_Distinta_Articoli_Posizioni.xlsx'
         copyfile(copy_name_file, copy_name_file_compdist)
 
-        for element in json_data:
+        for element, luogo in LUOGHI.items():
             # Contatori riga iniziale
             write_row_pulpito = RIGA_INIZIALE
             write_row_quadro = RIGA_INIZIALE
@@ -75,8 +73,6 @@ def auto_generazione_distinta_kit(templates=None):
 
             # Creazione xlsx
             output_name_file = kit+'/COMPOSIZIONE_DISTINTE/'+ kit + '_Distinta_Articoli_Posizioni_' + element + '.xlsx'
-
-            luogo = json_data[element]
 
             wb = templates.new_model()
             # Get the current Active Sheet

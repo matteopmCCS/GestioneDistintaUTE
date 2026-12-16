@@ -23,7 +23,7 @@ Con **Cambia cartella…** scegliere una cartella contenente entrambi i modelli 
 - `Modello_Distinta_Posizioni.xlsx` per macchina e kit
 - `Commessa_Distinta_Articoli_Posizioni_Template.xlsx` per i report delle modifiche
 
-La cartella predefinita è `\\ccesrv00\Progettazione Elettrica\Commesse\Z_TEMPLATE_AUTOGENERAZIONE_DISTINTA`. La mappatura `luoghi.json` viene letta dalla cartella selezionata, se presente, altrimenti da quella aziendale. Il controllo dei modelli e della mappatura precede l'apertura di Excel. Le preferenze si trovano in `%LOCALAPPDATA%\GeneratoreDistinta_UTE\percorsi.json`.
+La cartella predefinita è `\\ccesrv00\Progettazione Elettrica\Commesse\Z_TEMPLATE_AUTOGENERAZIONE_DISTINTA`. Il programma verifica entrambi i modelli prima di aprire Excel. La tabella `LUOGHI` in `template_paths.py` è inclusa nell'eseguibile e vale per macchina e kit. Il programma ignora eventuali file `luoghi.json` esterni. Per modificare i codici Navision occorre aggiornare la tabella e ricompilare l'eseguibile. Le preferenze si trovano in `%LOCALAPPDATA%\GeneratoreDistinta_UTE\percorsi.json`.
 
 Da console, `python main.py --console` usa la cartella corrente e i modelli aziendali. È possibile aggiungere il percorso del file o della cartella come argomento.
 

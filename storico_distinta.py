@@ -96,14 +96,17 @@ def _copy_blank_report_sheet(workbook, templates, source):
     with_template = templates.new_report()
     try:
         model = with_template["1"] if source.title == "1" and "1" in with_template else with_template.active
-        for row in sheet.iter_rows(min_row=4, max_col=EXPECTED_COLUMNS):
-            for cell in row:
-                if cell.value is None:
-                    continue
-                template_cell = model[cell.coordinate]
-                cell.value = template_cell.value
-                for attr in ("font", "fill", "border", "alignment", "number_format", "protection"):
-                    setattr(cell, attr, copy(getattr(template_cell, attr)))
+        # Le regole di confronto colorano anche le celle senza valore.
+        # Ripristina lo stile del modello anche per quelle celle.
+        for cell in sheet._cells.values():
+            if cell.row < 4 or cell.column > EXPECTED_COLUMNS:
+                continue
+            if cell.value is None and not cell.has_style:
+                continue
+            template_cell = model[cell.coordinate]
+            cell.value = template_cell.value
+            for attr in ("font", "fill", "border", "alignment", "number_format", "protection"):
+                setattr(cell, attr, copy(getattr(template_cell, attr)))
     finally:
         with_template.close()
     return sheet

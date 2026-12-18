@@ -341,3 +341,37 @@ class DistintaTest(unittest.TestCase):
         (new / f"{stem}_9.xlsx").touch()
         self.assertEqual(history_paths(new, stem), (latest, new / f"{stem}_13.xlsx", 13))
         self.assertTrue(latest.is_file())
+
+    def test_new_change_sheet_resets_colors_on_empty_cells(self):
+        from openpyxl.styles import PatternFill
+
+        from storico_distinta import open_change_report
+        from template_paths import load_templates
+
+        template_path = self.models / REPORT_TEMPLATE_PATH.name
+        model = load_workbook(template_path)
+        prepared = model.copy_worksheet(model["0"])
+        prepared.title = "1"
+        prepared["K8"].fill = PatternFill("solid", fgColor="FFDDEEFF")
+        model.save(template_path)
+        model.close()
+
+        report_path = self.folder / "MODIFICHE_DISTINTA.xlsx"
+        report = load_workbook(template_path)
+        sheet = report["1"]
+        sheet["E8"] = "Articolo rimosso"
+        for coordinate in ("E8", "K8", "P8"):
+            sheet[coordinate].fill = PatternFill("solid", fgColor="FFFF0000")
+        report.save(report_path)
+        report.close()
+
+        report, new_sheet = open_change_report(report_path, load_templates(self.models), 2)
+        try:
+            self.assertIsNone(new_sheet["E8"].value)
+            self.assertIsNone(new_sheet["E8"].fill.patternType)
+            self.assertIsNone(new_sheet["K8"].value)
+            self.assertEqual(new_sheet["K8"].fill.fgColor.rgb, "FFDDEEFF")
+            self.assertIsNone(new_sheet["P8"].fill.patternType)
+            self.assertEqual(report["1"]["K8"].fill.fgColor.rgb, "FFFF0000")
+        finally:
+            report.close()

@@ -234,6 +234,16 @@ class DistintaTest(unittest.TestCase):
 
     @patch("auto_generazione_distinta.preview")
     def test_synchronized_machine_and_kit_versions(self, preview):
+        template = self.models / REPORT_TEMPLATE_PATH.name
+        model = load_workbook(template)
+        model.active["A1"] = "Foglio iniziale"
+        prepared = model.copy_worksheet(model.active)
+        prepared.title = "1"
+        prepared["A1"] = "Foglio predisposto"
+        prepared.column_dimensions["P"].width = 28
+        prepared.freeze_panes = "A4"
+        model.save(template)
+        model.close()
         stem = self.input.stem
         scopes = [
             (self.folder, stem, "MODIFICHE_DISTINTA.xlsx"),
@@ -248,19 +258,26 @@ class DistintaTest(unittest.TestCase):
             self.assertEqual({p.name for p in snapshots.glob("*.xlsx")},
                              {f"{basename}_{version}.xlsx" for version in expected})
             report = folder / report_name
-            if len(quantities) == 1:
-                self.assertFalse(report.exists())
-                return
             book = load_workbook(report)
             try:
-                self.assertEqual(book.sheetnames, [str(version) for version in list(expected)[1:]])
+                titles = [str(version) for version in expected]
+                self.assertEqual(book.sheetnames, titles if len(titles) > 1 else ["0", "1"])
+                if len(titles) == 1:
+                    self.assertEqual(book["0"]["A1"].value, "Foglio iniziale")
+                    self.assertIsNone(book["1"]["J4"].value)
+                self.assertEqual(book["1"]["A1"].value, "Foglio predisposto")
+                self.assertEqual(book["1"].column_dimensions["P"].width, 28)
+                self.assertEqual(book["1"].freeze_panes, "A4")
+                self.assertIsNone(book["0"]["J4"].value)
                 for version, (old, new) in zip(list(expected)[1:], zip(quantities, quantities[1:])):
                     sheet = book[str(version)]
                     self.assertEqual(sheet["J4"].value, f"{new} ({old})")
+                    self.assertEqual(sheet["A1"].value, "Foglio predisposto")
                     self.assertIsNone(sheet["J5"].value)
             finally:
                 book.close()
 
+        machine_report_is_current = True
         for machine, kit in ((1, 1), (2, 1), (2, 2), (3, 3), (3, 3)):
             write_book(self.input, article(qty=machine), article("8RN8", "K1", kit),
                        article("8RN9", "K2", 7))
@@ -271,10 +288,28 @@ class DistintaTest(unittest.TestCase):
                     folder = scope[0]
                     target = "STORICO_DISTINTE_MACCHINA" if folder == self.folder else "STORICO_DISTINTE_KIT"
                     (folder / target).rename(folder / "STORICO_DISTINTE")
+                kit_folder, _, report_name = scopes[1]
+                # Un report già creato con il vecchio modello ha solo il foglio 0.
+                kit_report = kit_folder / report_name
+                book = load_workbook(kit_report)
+                book.remove(book["1"])
+                book.save(kit_report)
+                book.close()
             if (machine, kit) == (2, 2):
                 # Simula una versione creata dal vecchio programma usando tutta la distinta.
                 snapshot = scopes[1][0] / "STORICO_DISTINTE_KIT" / f"{stem}_K1_1.xlsx"
                 snapshot.write_bytes(self.input.read_bytes())
+            if (machine, kit) == (3, 3) and machine_report_is_current:
+                # Riproduce il vecchio report: 1, 1 precedente, 2.
+                for folder, _, report_name in scopes[:2]:
+                    report = folder / report_name
+                    book = load_workbook(report)
+                    book["0"].title = "1 precedente"
+                    book.move_sheet("1 precedente", offset=1)
+                    self.assertEqual(book.sheetnames, ["1", "1 precedente", "2"])
+                    book.save(report)
+                    book.close()
+                machine_report_is_current = False
 
         verify(scopes[0], [1, 2, 3])
         verify(scopes[1], [1, 2, 3])

@@ -46,8 +46,6 @@ def controllo_commessa_kit(templates=None):
             orange_background = PatternFill(start_color='00FF9900', end_color='00FF9900', fill_type="solid")
 
             wb, wb_sheet, repaired = open_change_report(fname_3, templates, version)
-            wb_sheet.cell(row=1, column=6).value = nome_commessa
-            wb_sheet.cell(row=2, column=6).value = data_modifica
 
             # Indicizza le righe per evitare il confronto completo tra le due distinte.
             old_rows_by_key = index_rows_by_identity(vecchia_commessa, include_kit=True)
@@ -308,6 +306,9 @@ def controllo_commessa_kit(templates=None):
                         # print("cambia colore di tutte le celle in rosso")
                 flag_trovato = 0
 
+            if RIGA_INIZIALE > 4:
+                wb_sheet.cell(row=1, column=6).value = nome_commessa
+                wb_sheet.cell(row=2, column=6).value = data_modifica
             finish_change_report(fname_1, destination, wb, wb_sheet, fname_3,
                                  templates, version, RIGA_INIZIALE > 4, repaired)
             print("completato!")

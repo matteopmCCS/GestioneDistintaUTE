@@ -36,8 +36,6 @@ def controllo_commessa(templates=None, standard_rows=None):
 
         RIGA_INIZIALE = 4
         wb, wb_sheet, repaired = open_change_report(fname_3, templates, version)
-        wb_sheet.cell(row=1, column=6).value = nome_commessa
-        wb_sheet.cell(row=2, column=6).value = data_modifica
 
         # Indicizza le righe per evitare il confronto completo tra le due distinte.
         old_rows_by_key = index_rows_by_identity(vecchia_commessa)
@@ -297,6 +295,9 @@ def controllo_commessa(templates=None, standard_rows=None):
                     RIGA_INIZIALE = RIGA_INIZIALE +1
                     #print("cambia colore di tutte le celle in rosso")
             flag_trovato = 0
+        if RIGA_INIZIALE > 4:
+            wb_sheet.cell(row=1, column=6).value = nome_commessa
+            wb_sheet.cell(row=2, column=6).value = data_modifica
         finish_change_report(fname_1, destination, wb, wb_sheet, fname_3,
                              templates, version, RIGA_INIZIALE > 4, repaired)
         print("completato!")

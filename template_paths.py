@@ -54,11 +54,11 @@ class Templates:
         finally:
             workbook.close()
 
-    def apply_source_images(self, workbook):
+    def apply_source_images(self, workbook, *, sheets=None):
         if not self.source_images:
             return workbook
         positions = {_anchor_position(anchor) for _, anchor in self.source_images}
-        for sheet in workbook.worksheets:
+        for sheet in workbook.worksheets if sheets is None else sheets:
             # Sostituisce le immagini del modello che occupano la stessa posizione.
             sheet._images[:] = [
                 image for image in sheet._images if _anchor_position(image.anchor) not in positions

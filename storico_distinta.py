@@ -114,7 +114,6 @@ def _contains_changes(sheet):
 
 
 def open_change_report(path, templates, version):
-    repaired = False
     if not Path(path).is_file():
         workbook = templates.new_report()
         baseline = workbook["0"] if "0" in workbook else workbook.active
@@ -123,7 +122,6 @@ def open_change_report(path, templates, version):
                 workbook.remove(sheet)
         baseline.title = "0"
         workbook.active = baseline
-        repaired = True
     else:
         workbook = load_workbook(path)
         # I vecchi report potevano includere un foglio vuoto rinominato
@@ -133,38 +131,30 @@ def open_change_report(path, templates, version):
             if (separator and number.isdecimal() and (not suffix or suffix.isdecimal())
                     and number in workbook.sheetnames and not _contains_changes(sheet)):
                 workbook.remove(sheet)
-                repaired = True
         if "0" not in workbook.sheetnames:
             baseline = _copy_blank_report_sheet(workbook, templates, workbook.worksheets[0])
             baseline.title = "0"
             workbook.move_sheet(baseline, offset=-workbook.index(baseline))
-            repaired = True
         else:
             baseline = workbook["0"]
-    if version == 0:
-        return workbook, baseline, repaired
     if version == 1:
         if "1" in workbook and not _contains_changes(workbook["1"]):
-            return workbook, workbook["1"], repaired
+            return workbook, workbook["1"]
         if "1" not in workbook:
             model = templates.new_report()
             try:
                 if "1" in model:
-                    return workbook, _copy_prepared_sheet(model["1"], workbook), repaired
+                    return workbook, _copy_prepared_sheet(model["1"], workbook)
             finally:
                 model.close()
     source = workbook["1"] if version > 1 and "1" in workbook else baseline
-    return workbook, _copy_blank_report_sheet(workbook, templates, source), repaired
+    return workbook, _copy_blank_report_sheet(workbook, templates, source)
 
 
 def finish_change_report(source, destination, workbook, sheet, report_path,
-                         templates, version, has_changes, repaired):
+                         templates, version, has_changes):
     try:
         if not has_changes:
-            if sheet.title != str(version):
-                workbook.remove(sheet)
-            if repaired:
-                save_workbook_atomic(workbook, report_path)
             return
         title = str(version)
         if title in workbook.sheetnames and workbook[title] is not sheet:
@@ -173,15 +163,12 @@ def finish_change_report(source, destination, workbook, sheet, report_path,
                 raise ValueError(f"{report_path}: il foglio {title} contiene già modifiche.")
             workbook.remove(existing)
         sheet.title = title
-        save_history_version(source, destination, templates.apply_source_images(workbook, sheets=[sheet]), report_path)
-    finally:
-        workbook.close()
-
-
-def save_initial_history(source, destination, report_path, templates):
-    workbook, _, _ = open_change_report(report_path, templates, 0)
-    try:
-        save_history_version(source, destination, templates.apply_source_images(workbook), report_path)
+        workbook.active = sheet
+        for tab in workbook.worksheets:
+            tab.sheet_view.tabSelected = tab is sheet
+        sheets = [sheet] if Path(report_path).is_file() else None
+        templates.apply_source_images(workbook, sheets=sheets)
+        save_history_version(source, destination, workbook, report_path)
     finally:
         workbook.close()
 

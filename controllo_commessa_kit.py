@@ -1,6 +1,6 @@
 from utility import *
 from template_paths import load_templates
-from storico_distinta import KIT_HISTORY_DIRECTORY, history_paths, open_change_report, finish_change_report, save_initial_history
+from storico_distinta import KIT_HISTORY_DIRECTORY, history_paths, open_change_report, finish_change_report, save_history_version
 from workbook_name import WORKBOOK_NAME
 from openpyxl.styles import Font, PatternFill
 
@@ -45,7 +45,7 @@ def controllo_commessa_kit(templates=None):
             black_font = Font(color='00000000')
             orange_background = PatternFill(start_color='00FF9900', end_color='00FF9900', fill_type="solid")
 
-            wb, wb_sheet, repaired = open_change_report(fname_3, templates, version)
+            wb, wb_sheet = open_change_report(fname_3, templates, version)
 
             # Indicizza le righe per evitare il confronto completo tra le due distinte.
             old_rows_by_key = index_rows_by_identity(vecchia_commessa, include_kit=True)
@@ -310,8 +310,8 @@ def controllo_commessa_kit(templates=None):
                 wb_sheet.cell(row=1, column=6).value = nome_commessa
                 wb_sheet.cell(row=2, column=6).value = data_modifica
             finish_change_report(fname_1, destination, wb, wb_sheet, fname_3,
-                                 templates, version, RIGA_INIZIALE > 4, repaired)
+                                 templates, version, RIGA_INIZIALE > 4)
             print("completato!")
         else:
-            save_initial_history(fname_1, destination, fname_3, templates)
+            save_history_version(fname_1, destination)
             print("Prima versione archiviata.")

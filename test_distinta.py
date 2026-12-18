@@ -85,7 +85,11 @@ class DistintaTest(unittest.TestCase):
             self.assertEqual(book.active.max_row, 4)
             self.assertEqual(book.active["B4"].value, "8RN7" if name == "T01" else "8RN8")
             book.close()
+        reports = (self.folder / "MODIFICHE_DISTINTA.xlsx",
+                   self.folder / "K1/MODIFICHE_DISTINTA_K1.xlsx")
+        self.assertTrue(all(not report.exists() for report in reports))
         run_pipeline(self.input, template_directory=self.models)
+        self.assertTrue(all(not report.exists() for report in reports))
         self.assertEqual(len(list((self.folder / "STORICO").glob("*.xlsx"))), 1)
         write_book(self.input, article(qty=2), article("8RN8", "K1", 3))
         run_pipeline(self.input, template_directory=self.models)
@@ -258,13 +262,15 @@ class DistintaTest(unittest.TestCase):
             self.assertEqual({p.name for p in snapshots.glob("*.xlsx")},
                              {f"{basename}_{version}.xlsx" for version in expected})
             report = folder / report_name
+            if len(quantities) == 1:
+                self.assertFalse(report.exists())
+                return
             book = load_workbook(report)
             try:
                 titles = [str(version) for version in expected]
-                self.assertEqual(book.sheetnames, titles if len(titles) > 1 else ["0", "1"])
-                if len(titles) == 1:
-                    self.assertEqual(book["0"]["A1"].value, "Foglio iniziale")
-                    self.assertIsNone(book["1"]["J4"].value)
+                self.assertEqual(book.sheetnames, titles)
+                self.assertEqual(book.active.title, titles[-1])
+                self.assertEqual([ws.title for ws in book if ws.sheet_view.tabSelected], [titles[-1]])
                 self.assertEqual(book["1"]["A1"].value, "Foglio predisposto")
                 self.assertEqual(book["1"].column_dimensions["P"].width, 28)
                 self.assertEqual(book["1"].freeze_panes, "A4")
@@ -277,8 +283,7 @@ class DistintaTest(unittest.TestCase):
             finally:
                 book.close()
 
-        machine_report_is_current = True
-        for machine, kit in ((1, 1), (2, 1), (2, 2), (3, 3), (3, 3)):
+        for machine, kit in ((1, 1), (2, 1), (2, 2), (3, 3), (4, 4), (4, 4)):
             write_book(self.input, article(qty=machine), article("8RN8", "K1", kit),
                        article("8RN9", "K2", 7))
             run_pipeline(self.input, template_directory=self.models)
@@ -291,7 +296,7 @@ class DistintaTest(unittest.TestCase):
                 kit_folder, _, report_name = scopes[1]
                 # Un report già creato con il vecchio modello ha solo il foglio 0.
                 kit_report = kit_folder / report_name
-                book = load_workbook(kit_report)
+                book = load_workbook(template)
                 book.remove(book["1"])
                 book.save(kit_report)
                 book.close()
@@ -299,7 +304,7 @@ class DistintaTest(unittest.TestCase):
                 # Simula una versione creata dal vecchio programma usando tutta la distinta.
                 snapshot = scopes[1][0] / "STORICO_DISTINTE_KIT" / f"{stem}_K1_1.xlsx"
                 snapshot.write_bytes(self.input.read_bytes())
-            if (machine, kit) == (3, 3) and machine_report_is_current:
+            if (machine, kit) == (3, 3):
                 # Riproduce il vecchio report: 1, 1 precedente, 2.
                 for folder, _, report_name in scopes[:2]:
                     report = folder / report_name
@@ -309,10 +314,9 @@ class DistintaTest(unittest.TestCase):
                     self.assertEqual(book.sheetnames, ["1", "1 precedente", "2"])
                     book.save(report)
                     book.close()
-                machine_report_is_current = False
 
-        verify(scopes[0], [1, 2, 3])
-        verify(scopes[1], [1, 2, 3])
+        verify(scopes[0], [1, 2, 3, 4])
+        verify(scopes[1], [1, 2, 3, 4])
         verify(scopes[2], [7])
         for folder, _, _ in scopes:
             self.assertFalse((folder / "STORICO_DISTINTE").exists())

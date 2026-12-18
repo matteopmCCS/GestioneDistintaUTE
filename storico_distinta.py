@@ -1,6 +1,6 @@
 """Numerazione condivisa per gli storici della macchina e dei kit."""
 
-from copy import copy, deepcopy
+from copy import copy
 from pathlib import Path
 from shutil import copyfile
 from tempfile import NamedTemporaryFile
@@ -37,76 +37,29 @@ def history_paths(directory, stem):
     return previous, directory / f"{stem}_{version}.xlsx", version
 
 
-def _copy_template_sheet(model, sheet):
-    # Gli stili numerici sono indici locali al file Excel. Registra gli stili
-    # del modello nel report di destinazione prima di riutilizzarli.
-    styles = {}
-
-    def copy_style(source, target):
-        if not source.has_style:
-            return
-        key = tuple(source._style)
-        if key not in styles:
-            for attr in ("font", "fill", "border", "alignment", "number_format", "protection"):
-                setattr(target, attr, copy(getattr(source, attr)))
-            styles[key] = copy(target._style)
-        target._style = copy(styles[key])
-
-    for (row, column), source in model._cells.items():
-        cell = sheet.cell(row, column)
-        cell.value = copy(source.value)
-        cell.data_type = source.data_type
-        copy_style(source, cell)
-        if source.comment:
-            cell.comment = copy(source.comment)
-        if source.hyperlink:
-            cell.hyperlink = copy(source.hyperlink)
-    for attr in ("row_dimensions", "column_dimensions"):
-        for key, source in getattr(model, attr).items():
-            dimension = copy(source)
-            dimension.parent = sheet
-            dimension._style = None
-            copy_style(source, dimension)
-            getattr(sheet, attr)[key] = dimension
-    for attr in ("sheet_format", "sheet_properties", "page_margins", "page_setup",
-                 "print_options", "views", "auto_filter", "HeaderFooter",
-                 "data_validations", "conditional_formatting", "row_breaks", "col_breaks"):
-        setattr(sheet, attr, deepcopy(getattr(model, attr)))
-    sheet.page_setup._parent = sheet
-    sheet.print_title_rows = model.print_title_rows
-    sheet.print_title_cols = model.print_title_cols
-    if model.print_area:
-        sheet.print_area = sorted(str(rng) for rng in model._print_area.ranges)
-    for area in model.merged_cells.ranges:
-        sheet.merge_cells(str(area))
-    for image in model._images:
-        sheet.add_image(deepcopy(image))
-
-
 def open_change_report(path, templates, version):
     title = str(version)
-    blank = templates.new_report()
-    try:
-        # Il modello aziendale può contenere anche il layout UTM con Kit in R.
-        candidates = [ws for ws in blank.worksheets
-                      if str(ws.cell(row=3, column=EXPECTED_COLUMNS).value).strip().casefold() == "kit"]
-        if not candidates:
-            raise ValueError("Il modello del report UTE deve avere l'intestazione Kit nella cella P3.")
-        model = blank.active if blank.active in candidates else candidates[0]
-        if Path(path).is_file():
-            workbook = load_workbook(path)
-            sheet = workbook.create_sheet()
-            _copy_template_sheet(model, sheet)
-        else:
-            workbook = blank
-            sheet = model
-            for other in list(workbook.worksheets):
-                if other is not sheet:
-                    workbook.remove(other)
-            sheet.sheet_state = "visible"
-            workbook.active = sheet
-    finally:
-        blank.close()
+    if not Path(path).is_file():
+        workbook = templates.new_report()
+        sheet = workbook.active
+    else:
+        workbook = load_workbook(path)
+        # In un vecchio report, il primo foglio può contenere modifiche reali.
+        # Copia l'impaginazione e ripristina l'area dati dal modello vuoto.
+        sheet = workbook.copy_worksheet(workbook.worksheets[0])
+        blank = templates.new_report()
+        try:
+            model = blank.active
+            for row in sheet.iter_rows(min_row=4, max_col=EXPECTED_COLUMNS):
+                for cell in row:
+                    if cell.value is None:
+                        continue
+                    template_cell = model[cell.coordinate]
+                    cell.value = template_cell.value
+                    for attr in ("font", "fill", "border", "alignment", "number_format", "protection"):
+                        setattr(cell, attr, copy(getattr(template_cell, attr)))
+        finally:
+            blank.close()
     if title in workbook.sheetnames and workbook[title] is not sheet:
         # Conserva i fogli già presenti nei report delle versioni precedenti.
         workbook[title].title = f"{title} precedente"

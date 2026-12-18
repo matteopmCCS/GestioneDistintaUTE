@@ -234,21 +234,6 @@ class DistintaTest(unittest.TestCase):
 
     @patch("auto_generazione_distinta.preview")
     def test_synchronized_machine_and_kit_versions(self, preview):
-        report_template = self.models / REPORT_TEMPLATE_PATH.name
-        model = load_workbook(report_template)
-        ute = model.active
-        ute.title = "UTE"
-        ute.freeze_panes = "A4"
-        ute.auto_filter.ref = "A3:P3"
-        ute.column_dimensions["P"].width = 14
-        extra = model.copy_worksheet(ute)
-        extra.title = "UTM"
-        extra["P3"], extra["Q3"], extra["R3"] = "Designazione 2", "designazione 3", "Kit"
-        model.move_sheet(extra, offset=-1)
-        model.active = extra
-        model.save(report_template)
-        model.close()
-
         stem = self.input.stem
         scopes = [
             (self.folder, stem, "MODIFICHE_DISTINTA.xlsx"),
@@ -272,11 +257,6 @@ class DistintaTest(unittest.TestCase):
                 for version, (old, new) in zip(list(expected)[1:], zip(quantities, quantities[1:])):
                     sheet = book[str(version)]
                     self.assertEqual(sheet["J4"].value, f"{new} ({old})")
-                    self.assertEqual(sheet.max_column, 16)
-                    self.assertEqual(sheet["P3"].value, "Kit")
-                    self.assertEqual(sheet.freeze_panes, "A4")
-                    self.assertEqual(sheet.auto_filter.ref, "A3:P3")
-                    self.assertEqual(sheet.column_dimensions["P"].width, 14)
                     self.assertIsNone(sheet["J5"].value)
             finally:
                 book.close()

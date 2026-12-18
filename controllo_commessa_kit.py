@@ -1,6 +1,6 @@
 from utility import *
 from template_paths import load_templates
-from storico_distinta import KIT_HISTORY_DIRECTORY, history_paths, open_change_report, save_history_version
+from storico_distinta import KIT_HISTORY_DIRECTORY, history_paths, open_change_report, finish_change_report, save_initial_history
 from workbook_name import WORKBOOK_NAME
 from openpyxl.styles import Font, PatternFill
 
@@ -26,8 +26,8 @@ def controllo_commessa_kit(templates=None):
         fname_1 = Path(kit) / f"{stem}.xlsx"
         previous, destination, version = history_paths(Path(kit) / KIT_HISTORY_DIRECTORY, stem)
         RIGA_INIZIALE = 4
+        fname_3 = Path(kit) / f"MODIFICHE_DISTINTA_{kit}.xlsx"
         if previous is not None:
-            fname_3 = Path(kit) / f"MODIFICHE_DISTINTA_{kit}.xlsx"
 
             nuova_commessa = read_rows(fname_1)
             # Le vecchie versioni potevano contenere la distinta completa.
@@ -45,7 +45,7 @@ def controllo_commessa_kit(templates=None):
             black_font = Font(color='00000000')
             orange_background = PatternFill(start_color='00FF9900', end_color='00FF9900', fill_type="solid")
 
-            wb, wb_sheet = open_change_report(fname_3, templates, version)
+            wb, wb_sheet, repaired = open_change_report(fname_3, templates, version)
             wb_sheet.cell(row=1, column=6).value = nome_commessa
             wb_sheet.cell(row=2, column=6).value = data_modifica
 
@@ -308,12 +308,9 @@ def controllo_commessa_kit(templates=None):
                         # print("cambia colore di tutte le celle in rosso")
                 flag_trovato = 0
 
-            try:
-                if RIGA_INIZIALE > 4:
-                    save_history_version(fname_1, destination, templates.apply_source_images(wb), fname_3)
-            finally:
-                wb.close()
+            finish_change_report(fname_1, destination, wb, wb_sheet, fname_3,
+                                 templates, version, RIGA_INIZIALE > 4, repaired)
             print("completato!")
         else:
-            save_history_version(fname_1, destination)
+            save_initial_history(fname_1, destination, fname_3, templates)
             print("Prima versione archiviata.")

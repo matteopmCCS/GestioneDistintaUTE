@@ -97,6 +97,26 @@ def text_rows(sheet):
     return None
 
 
+def is_duplicate(row, seen):
+    """La prima occorrenza di una posizione è valida nel suo ambito."""
+    key = (*row[:5], row[15])
+    if key in seen:
+        return True
+    seen.add(key)
+    return False
+
+
+def write_error_row(sheet, number, row, duplicate):
+    for column, value in enumerate(row, start=1):
+        sheet.cell(number, column).value = value
+    if duplicate:
+        from openpyxl.comments import Comment
+        sheet.cell(number, 5).comment = Comment(
+            "Riga duplicata: stessa pagina, Nome (SEF), funzione, luogo e codice articolo "
+            "nella stessa distinta.", "GeneratoreDistinta_UTE"
+        )
+
+
 def index_rows_by_identity(rows, include_kit=False):
     """Indicizza righe per i campi d'identità usati dai confronti storico.
 

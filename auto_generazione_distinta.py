@@ -103,6 +103,7 @@ def auto_generazione_distinta(templates=None):
         write_row_repitching = RIGA_INIZIALE
         write_row_bordo_moduli = RIGA_INIZIALE
         write_row_error = RIGA_INIZIALE
+        seen = set()
         flag_elmininazione = 0
         print("")
         print("Analisi " + element)
@@ -344,7 +345,10 @@ def auto_generazione_distinta(templates=None):
                             #     writer.writerow([row[0], row[4], "", "", row[5], "", row[10], "", row[7]])
                             # print(row)
                     elif luogo[0] == "ERROR":
-                        if ((row[3] != "M29") and (row[3][0:1] != 'C') and (row[3][-2:] != ".E") and (row[3][-2:] != ".R")\
+                        if row[4] in ("Nome progetto", "Data odierna", "Cod. articolo"):
+                            continue
+                        duplicate = is_duplicate(row, seen)
+                        if duplicate or ((row[3] != "M29") and (row[3][0:1] != 'C') and (row[3][-2:] != ".E") and (row[3][-2:] != ".R")\
                             and (row[3] != "BM") and (row[3][0:1] != "M")) \
                                 or ((row[3] == "M29") and (row[4] == '' or row[5] == '')) \
                                 or ((row[3][0:1] == "C") and (row[4] == '' or row[5] == '')) \
@@ -358,27 +362,8 @@ def auto_generazione_distinta(templates=None):
                                 or (not is_valid_article_number(row[0])) \
                                 or (not is_valid_quantity(row[9])) \
                                 or (row[14] == "X"):
-                                    if(row[15] == ''):
-                                        # or not((row[2] == "PLC") or (row[0] in row[1]))\
-                                        if (row[4] != "Nome progetto") and (row[4] != "Data odierna") and (row[4] != "Cod. articolo"):
-                                            ws.cell(row=write_row_error, column=1).value = row[0]
-                                            ws.cell(row=write_row_error, column=2).value = row[1]
-                                            ws.cell(row=write_row_error, column=3).value = row[2]
-                                            ws.cell(row=write_row_error, column=4).value = row[3]
-                                            ws.cell(row=write_row_error, column=5).value = row[4]
-                                            ws.cell(row=write_row_error, column=6).value = row[5]
-                                            ws.cell(row=write_row_error, column=7).value = row[6]
-                                            ws.cell(row=write_row_error, column=8).value = row[7]
-                                            ws.cell(row=write_row_error, column=9).value = row[8]
-                                            ws.cell(row=write_row_error, column=10).value = row[9]
-                                            ws.cell(row=write_row_error, column=11).value = row[10]
-                                            ws.cell(row=write_row_error, column=12).value = row[11]
-                                            ws.cell(row=write_row_error, column=13).value = row[12]
-                                            ws.cell(row=write_row_error, column=14).value = row[13]
-                                            ws.cell(row=write_row_error, column=15).value = row[14]
-                                            ws.cell(row=write_row_error, column=16).value = row[15]
-
-                                            write_row_error = write_row_error + 1
+                            write_error_row(ws, write_row_error, row, duplicate)
+                            write_row_error += 1
 
             # Eliminazione dei file xslx se sono stati generati vuoti
 

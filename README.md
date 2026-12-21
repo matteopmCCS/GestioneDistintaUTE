@@ -40,6 +40,12 @@ L'ottava fase archivia la distinta completa in `STORICO` a partire dalla version
 
 Come in UTM il confronto considera le intestazioni alla riga 3 e i dati dalla riga 4, ignorando righe vuote e metadati iniziali. A parità di contenuto e ordine non viene duplicata la versione. Un semplice riordino crea una versione con la dicitura `Nessuna modifica rilevata`.
 
+## Kit rimossi e righe duplicate
+
+Quando un kit scompare dalla distinta generale, il programma confronta l'ultima versione del kit con una distinta vuota. Aggiunge un foglio con le righe rimosse in rosso e archivia la versione vuota in `STORICO_DISTINTE_KIT`. I file già esportati restano nella cartella del kit. Le esecuzioni successive senza quel kit non ripetono la rimozione. Se il kit ricompare, i componenti risultano aggiunti.
+
+Per la macchina e per ciascun kit, dalla seconda occorrenza della stessa combinazione di pagina, Nome (SEF), funzione, luogo e codice articolo, la riga compare nel rispettivo file `*_errori.xlsx`. Un commento sul codice articolo segnala il duplicato, anche quando le quantità differiscono. La segnalazione non elimina le righe dagli altri file esportati.
+
 ## Test ed eseguibile Windows
 
 I test generano file temporanei e simulano il ricalcolo COM. Con l'ambiente virtuale attivo:

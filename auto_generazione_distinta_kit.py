@@ -66,6 +66,7 @@ def auto_generazione_distinta_kit(templates=None):
             write_row_repitching = RIGA_INIZIALE
             write_row_bordo_moduli = RIGA_INIZIALE
             write_row_error = RIGA_INIZIALE
+            seen = set()
             flag_elmininazione = 0
 
             print("\nAnalisi " + element+ " ("+kit+")")
@@ -292,7 +293,10 @@ def auto_generazione_distinta_kit(templates=None):
                             #     writer.writerow([row[0], row[4], "", "", row[5], "", row[10], "", row[7]])
                             # print(row)
                     elif luogo[0] == "ERROR":
-                        if ((row[3] != "M29") and (row[3][0:1] != 'C') and (row[3][-2:] != ".E") and (row[3][-2:] != ".R")\
+                        if row[4] in ("Nome progetto", "Data odierna", "Cod. articolo"):
+                            continue
+                        duplicate = is_duplicate(row, seen)
+                        if duplicate or ((row[3] != "M29") and (row[3][0:1] != 'C') and (row[3][-2:] != ".E") and (row[3][-2:] != ".R")\
                                 and (row[3] != "BM") and (row[3][0:1] != "M")) \
                                 or ((row[3] == "M29") and (row[4] == '' or row[5] == '')) \
                                 or ((row[3][0:1] == "C") and (row[4] == '' or row[5] == '')) \
@@ -307,10 +311,8 @@ def auto_generazione_distinta_kit(templates=None):
                                 or (not is_valid_article_number(row[0])) \
                                 or (not is_valid_quantity(row[9])) \
                                 or (row[14] == "X"):
-                                if row[4] not in ("Nome progetto", "Data odierna", "Cod. articolo"):
-                                    for column, value in enumerate(row, start=1):
-                                        ws.cell(row=write_row_error, column=column, value=value)
-                                    write_row_error += 1
+                            write_error_row(ws, write_row_error, row, duplicate)
+                            write_row_error += 1
 
                 # Eliminazione dei file xslx se sono stati generati vuoti
 

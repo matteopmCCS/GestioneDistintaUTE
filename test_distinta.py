@@ -58,6 +58,67 @@ class DistintaTest(unittest.TestCase):
         output.__enter__()
         self.addCleanup(output.__exit__, None, None, None)
 
+    @patch("auto_generazione_distinta.preview")
+    def test_removed_kit_history(self, preview):
+        def generate(*rows):
+            write_book(self.input, *rows)
+            run_pipeline(self.input, template_directory=self.models)
+
+        kit = self.folder / "K1"
+        report = kit / "MODIFICHE_DISTINTA_K1.xlsx"
+        history = kit / "STORICO_DISTINTE_KIT"
+        first = article(kit="K1")
+        second = article("8RN8", "K1")
+        generate(first)
+        generate(first, second)
+        exports = {p: p.read_bytes() for p in kit.rglob("*")
+                   if p.is_file() and p != report and history not in p.parents}
+        generate()
+        for p, content in exports.items():
+            self.assertEqual(p.read_bytes(), content)
+        book = load_workbook(report)
+        self.assertEqual(book.sheetnames, ["0", "1", "2"])
+        self.assertEqual(book.active.title, "2")
+        self.assertEqual(book["1"]["B4"].value, "8RN8")
+        self.assertEqual([book.active[f"B{i}"].value for i in (4, 5)], ["8RN7", "8RN8"])
+        for row in book.active.iter_rows(min_row=4, max_row=5, max_col=16):
+            self.assertTrue(all(c.fill.fgColor.rgb == "00FF0000" for c in row))
+        book.close()
+        saved = report.read_bytes()
+        generate()
+        self.assertEqual(report.read_bytes(), saved)
+        self.assertEqual(len(list(history.glob("*.xlsx"))), 3)
+        generate(first)
+        book = load_workbook(report)
+        self.assertEqual(book.active.title, "3")
+        self.assertEqual(book.active["B4"].fill.fgColor.rgb, "008FBC8F")
+        book.close()
+        generate(article())
+        book = load_workbook(report)
+        self.assertEqual(book.active.title, "4")
+        self.assertEqual(book.active["B4"].fill.fgColor.rgb, "00FF0000")
+        book.close()
+
+    @patch("auto_generazione_distinta.preview")
+    def test_duplicate_errors_by_scope(self, preview):
+        rows = [article(), article(kit="K1"), article(kit="K2")]
+        write_book(self.input, *rows, article(), article(kit="K1", qty=3))
+        run_pipeline(self.input, template_directory=self.models)
+        def errors(name):
+            root = self.folder if name == "T01" else self.folder / name
+            return root / "COMPOSIZIONE_DISTINTE" / f"{name}_Distinta_Articoli_Posizioni_errori.xlsx"
+
+        for name, qty in (("T01", "1"), ("K1", "3")):
+            book = load_workbook(errors(name))
+            self.assertEqual(book.active.max_row, 4)
+            self.assertEqual(book.active["J4"].value, qty)
+            self.assertIn("duplicata", book.active["E4"].comment.text)
+            book.close()
+        self.assertFalse(errors("K2").exists())
+        write_book(self.input, *rows)
+        run_pipeline(self.input, template_directory=self.models)
+        self.assertFalse(any(errors(name).exists() for name in ("T01", "K1", "K2")))
+
     def test_selection_and_preferences(self):
         self.assertEqual(resolve_workbook(self.folder), self.input)
         self.assertEqual(resolve_workbook(self.input), self.input)

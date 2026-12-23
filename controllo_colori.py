@@ -4,6 +4,7 @@ from pathlib import Path
 from openpyxl import load_workbook
 from openpyxl.styles import PatternFill
 
+from transazione import report_aggiornato
 from utility import save_workbook_atomic
 
 
@@ -55,7 +56,7 @@ def _highlight_modified_codes(sheet):
 
 
 def highlight_workbook(path):
-    if not Path(path).is_file():
+    if not report_aggiornato(path) or not Path(path).is_file():
         return
 
     workbook = load_workbook(path)

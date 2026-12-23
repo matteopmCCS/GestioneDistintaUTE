@@ -119,6 +119,88 @@ class DistintaTest(unittest.TestCase):
         run_pipeline(self.input, template_directory=self.models)
         self.assertFalse(any(errors(name).exists() for name in ("T01", "K1", "K2")))
 
+    @patch("auto_generazione_distinta.preview")
+    def test_invalid_history_and_colors(self, preview):
+        for qty, length, kind in [("ND", "ND", "A"), ("2", "", "A"),
+                                  ("3", "", "A"), ("03", "", "B")]:
+            rows = [article(kit=kit, qty=qty) for kit in (None, "K1")]
+            for row in rows:
+                row[10], row[12] = length, kind
+            write_book(self.input, *rows)
+            run_pipeline(self.input, template_directory=self.models)
+        reports = list(self.folder.rglob("MODIFICHE*.xlsx"))
+        self.assertEqual(len(reports), 2)
+        for report in reports:
+            book = load_workbook(report)
+            self.assertEqual(book.sheetnames, ["0", "1", "2", "3"])
+            self.assertEqual(book["1"]["J4"].value, "2 (ND)")
+            self.assertIsNone(book["2"]["K4"].fill.patternType)
+            self.assertEqual(book["3"]["M4"].fill.fgColor.rgb, "00FF9900")
+            self.assertIsNone(book["3"]["N4"].fill.patternType)
+            book.close()
+
+    @patch("auto_generazione_distinta.preview")
+    def test_duplicate_matching_and_number_formats(self, preview):
+        for quantities in [(2, 3), (3, 2), ("02", 4), (4,), (4, 4)]:
+            rows = [article(kit=kit, qty=q) for kit in (None, "K1") for q in quantities]
+            for row in rows:
+                row[10] = "1.5" if quantities[0] == 2 else "1,5"
+            write_book(self.input, *rows)
+            run_pipeline(self.input, template_directory=self.models)
+        reports = list(self.folder.rglob("MODIFICHE*.xlsx"))
+        self.assertEqual(len(reports), 2)
+        for report in reports:
+            book = load_workbook(report)
+            self.assertEqual(book.sheetnames, ["0", "1", "2", "3"])
+            self.assertEqual(book["1"]["J4"].value, "4 (3)")
+            self.assertIsNone(book["1"]["J5"].value)
+            self.assertEqual(book["2"]["J4"].fill.fgColor.rgb, "00FF0000")
+            self.assertEqual(book["3"]["J4"].fill.fgColor.rgb, "008FBC8F")
+            book.close()
+
+    @patch("auto_generazione_distinta.preview")
+    def test_export_validation(self, preview):
+        invalid = [(0, " 8"), (2, ""), (2, "G EN"), (3, "M 29"), (9, " 2"),
+                   (9, "1_0"), (10, "ND"), (10, "-1"), (10, "1 2"), (13, ""),
+                   (13, "ND"), (13, "-1"), (13, "0"), (14, " x ")]
+        rows = []
+        for kit in (None, "K1"):
+            for i, (index, value) in enumerate(invalid + [(3, "C1.R"), (3, "C1.E"), (13, "1,5")]):
+                row = article(f"8RN{i}", kit, code=f"A{i}")
+                row[index] = value
+                rows.append(row)
+        write_book(self.input, *rows)
+        run_pipeline(self.input, template_directory=self.models)
+        for folder in (self.folder, self.folder / "K1"):
+            errors = next((folder / "COMPOSIZIONE_DISTINTE").glob("*_errori.xlsx"))
+            book = load_workbook(errors)
+            self.assertEqual(book.active.max_row, len(invalid) + 3)
+            for i, (index, _) in enumerate(invalid):
+                self.assertIsNotNone(book.active.cell(i+4, index+1).comment)
+            book.close()
+            files = list((folder / "NAVISION").glob("*.csv"))
+            self.assertEqual(len(files), 3)
+            self.assertFalse(any("quadro" in p.name for p in files))
+            self.assertEqual(sum(len(p.read_text().splitlines()) - 1 for p in files), 3)
+
+    @patch("auto_generazione_distinta.preview")
+    def test_rollback_after_kit_failure(self, preview):
+        def generate(qty):
+            write_book(self.input, article(qty=qty), article(kit="K1", qty=qty))
+            run_pipeline(self.input, template_directory=self.models)
+
+        def state():
+            return {p: p.read_bytes() for p in self.folder.rglob("*.xlsx")
+                    if p.name.startswith("MODIFICHE") or p.parent.name.startswith("STORICO")}
+
+        for q in (1, 2):
+            generate(q)
+            before = state()
+            with patch("full_history.update_history", side_effect=OSError("test")):
+                with self.assertRaises(OSError):
+                    generate(q+1)
+            self.assertEqual(state(), before)
+
     def test_selection_and_preferences(self):
         self.assertEqual(resolve_workbook(self.folder), self.input)
         self.assertEqual(resolve_workbook(self.input), self.input)

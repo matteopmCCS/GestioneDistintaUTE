@@ -9,6 +9,7 @@ from pathlib import Path
 from openpyxl.utils import get_column_letter
 
 from log_distinta import history_log, log_history_message
+from transazione import nuova_versione
 from utility import VERSIONED_XLSX, get_last_file_version, read_source_workbook
 from workbook_name import resolve_workbook
 
@@ -186,6 +187,7 @@ def update_history(workbook_path=None):
                 temporary.rename(saved)
             else:
                 os.link(temporary, saved)
+            nuova_versione(saved)
     finally:
         temporary.unlink(missing_ok=True)
     print(f"Distinta completa archiviata: {saved}")

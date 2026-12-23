@@ -10,6 +10,7 @@ from functools import partial
 from time import perf_counter
 import traceback
 
+from transazione import archiviazione
 from log_distinta import processing_log_path
 from template_paths import TEMPLATE_DIRECTORY, load_templates
 from workbook_name import resolve_workbook
@@ -99,11 +100,12 @@ def _process_workbook(workbook_path, on_stage, templates):
     previous_directory = os.getcwd()
     os.chdir(workbook_path.parent)
     try:
-        for index, (description, operation) in enumerate(stages, start=1):
-            if on_stage:
-                on_stage(index, total, description)
-            print(f"\nFase {index}/{total}: {description}")
-            operation()
+        with archiviazione():
+            for index, (description, operation) in enumerate(stages, start=1):
+                if on_stage:
+                    on_stage(index, total, description)
+                print(f"\nFase {index}/{total}: {description}")
+                operation()
     finally:
         os.chdir(previous_directory)
         clear_workbook_caches()

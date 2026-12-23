@@ -8,6 +8,7 @@ import os
 
 from openpyxl import load_workbook
 
+from transazione import nuova_versione, sostituzione
 from utility import EXPECTED_COLUMNS, VERSIONED_XLSX, get_last_file_version, save_workbook_atomic
 
 
@@ -187,9 +188,11 @@ def save_history_version(source, destination, workbook=None, report_path=None):
             temporary.rename(destination)
         else:
             os.link(temporary, destination)
+        nuova_versione(destination)
         if workbook is not None:
             try:
-                save_workbook_atomic(workbook, report_path)
+                with sostituzione(report_path):
+                    save_workbook_atomic(workbook, report_path)
             except Exception:
                 destination.unlink()
                 raise

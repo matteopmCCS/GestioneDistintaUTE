@@ -97,54 +97,11 @@ def text_rows(sheet):
     return None
 
 
-def is_duplicate(row, seen):
-    """La prima occorrenza di una posizione è valida nel suo ambito."""
-    key = (*row[:5], row[15])
-    if key in seen:
-        return True
-    seen.add(key)
-    return False
-
-
-def write_error_row(sheet, number, row, duplicate):
-    for column, value in enumerate(row, start=1):
-        sheet.cell(number, column).value = value
-    if duplicate:
-        from openpyxl.comments import Comment
-        sheet.cell(number, 5).comment = Comment(
-            "Riga duplicata: stessa pagina, Nome (SEF), funzione, luogo e codice articolo "
-            "nella stessa distinta.", "GeneratoreDistinta_UTE"
-        )
-
-
-def index_rows_by_identity(rows, include_kit=False):
-    """Indicizza righe per i campi d'identità usati dai confronti storico.
-
-    Mantiene l'ordine originale dei duplicati, così i chiamanti possono
-    esaminare gli stessi candidati nello stesso ordine del doppio ciclo.
-    """
-    indexed = {}
-    for row in rows:
-        has_kit = row[15] != ""
-        if has_kit != include_kit:
-            continue
-        key = tuple(row[:5]) + ((row[15],) if include_kit else ())
-        indexed.setdefault(key, []).append(row)
-    return indexed
-
-
 def is_valid_article_number(value, limit=5000):
     """Replica il limite storico ma tratta in modo sicuro codici non numerici."""
     digits = _DIGITS.sub("", str(value or ""))
-    return bool(digits) and int(digits) < limit
-
-
-def is_valid_quantity(value):
-    """Accetta quantità intere almeno pari a uno, senza interrompere il flusso."""
-    try:
-        return int(str(value).strip()) >= 1
-    except (TypeError, ValueError):
-        return False
+    significant = digits.lstrip("0") or "0"
+    return bool(digits) and len(significant) <= len(str(limit)) and int(significant) < limit
 
 
 def save_workbook_atomic(workbook, destination):

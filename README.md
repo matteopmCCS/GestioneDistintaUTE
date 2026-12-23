@@ -46,6 +46,17 @@ Quando un kit scompare dalla distinta generale, il programma confronta l'ultima 
 
 Per la macchina e per ciascun kit, dalla seconda occorrenza della stessa combinazione di pagina, Nome (SEF), funzione, luogo e codice articolo, la riga compare nel rispettivo file `*_errori.xlsx`. Un commento sul codice articolo segnala il duplicato, anche quando le quantità differiscono. La segnalazione non elimina le righe dagli altri file esportati.
 
+## Controlli delle distinte
+
+Macchina e kit usano le stesse regole. Ogni riga esclusa dagli export per luogo viene copiata in `*_errori.xlsx` con un commento sui campi interessati. La distinta completa conserva i dati originali. I duplicati altrimenti validi restano esportati e segnalati dalla seconda occorrenza.
+
+- J richiede una quantità intera positiva. K può essere vuota oppure contenere una lunghezza non negativa. N richiede una quantità effettiva positiva perché alimenta Navision. K e N ammettono punto o virgola decimale.
+- La X in O identifica un articolo obsoleto anche in minuscolo o con spazi esterni. Gli obsoleti restano nel file errori e sono esclusi da XLSX per luogo, PDF e CSV.
+- I suffissi `.E` e `.R` hanno precedenza sul prefisso del luogo. Ad esempio, `C1.E` entra soltanto in elettromeccanica.
+- Il confronto usa A–E e l'appartenenza al kit. Abbina prima le occorrenze con J, K e M invariati, poi confronta una sola volta le righe residue. Le copie in più o in meno compaiono come aggiunte o rimozioni. Valori numericamente equivalenti come 1,5 e 1.5 coincidono.
+- Il foglio Modifiche evidenzia in arancione M quando cambia Type. Se un valore J o K cambia e uno dei due termini è vuoto o non numerico, la cella è gialla. La sola variazione di N resta nel log generale.
+- In caso di eccezione durante l'elaborazione il programma rimuove le nuove versioni degli storici e ripristina i report Modifiche precedenti. Gli export di lavoro già scritti possono essere aggiornati. Dopo aver risolto l'errore eseguire nuovamente l'elaborazione. Il ripristino non copre interruzioni di corrente o arresti forzati del processo.
+
 ## Test ed eseguibile Windows
 
 I test generano file temporanei e simulano il ricalcolo COM. Con l'ambiente virtuale attivo:
